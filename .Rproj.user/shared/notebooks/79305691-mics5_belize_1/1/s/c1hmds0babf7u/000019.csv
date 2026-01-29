@@ -1,0 +1,92 @@
+"0",""
+"0","# Save as PNG (300 DPI)"
+"0","ggsave("
+"0","  filename = here(""figures"", ""figureS3_sensitivity_dk_coding.png""),"
+"0","  plot = p_sens3,"
+"0","  width = 9,"
+"0","  height = 8,"
+"0","  dpi = 300,"
+"0","  bg = ""white"""
+"0",")"
+"0",""
+"0","# Save as TIFF (300 DPI for publication)"
+"0","ggsave("
+"0","  filename = here(""figures"", ""figureS3_sensitivity_dk_coding.tiff""),"
+"0","  plot = p_sens3,"
+"0","  width = 9,"
+"0","  height = 8,"
+"0","  dpi = 300,"
+"0","  bg = ""white"","
+"0","  compression = ""lzw"""
+"0",")"
+"0",""
+"0","cat(""Figure S3 saved to: figures/figureS3_sensitivity_dk_coding.png and .tiff\n\n"")"
+"1","Figure S3 saved to: figures/figureS3_sensitivity_dk_coding.png and .tiff
+
+"
+"0","# -----------------------------------------------------------------------------"
+"0","# Step 14: Summary and interpretation"
+"0","# -----------------------------------------------------------------------------"
+"0",""
+"0","cat(""===========================================================================\n"")"
+"1","===========================================================================
+"
+"0","cat(""  SENSITIVITY ANALYSIS 3: SUMMARY\n"")"
+"1","  SENSITIVITY ANALYSIS 3: SUMMARY
+"
+"0","cat(""===========================================================================\n\n"")"
+"1","===========================================================================
+
+"
+"0","max_diff <- max(abs(comparison_df$OR_diff_pct), na.rm = TRUE)"
+"0","max_diff_var <- comparison_df$Term[which.max(abs(comparison_df$OR_diff_pct))]"
+"0",""
+"0","cat(sprintf(""Sample size change: %d additional missing (%s → %s complete)\n"","
+"0","            n_new_missing,"
+"0","            format(n_comparison$Total_N[1] - n_comparison$Missing[1], big.mark = "",""),"
+"0","            format(n_comparison$Total_N[2] - n_comparison$Missing[2], big.mark = "","")))"
+"1","Sample size change: 141 additional missing (8,263 → 8,122 complete)
+"
+"0","cat(sprintf(""Average absolute difference in OR: %.1f%%\n"", avg_diff))"
+"1","Average absolute difference in OR: 5.7%
+"
+"0","cat(sprintf(""Maximum difference: %.1f%% (%s)\n"", max_diff, max_diff_var))"
+"1","Maximum difference: 18.3% (ethnicityMaya)
+"
+"0","cat(sprintf(""Direction consistency: %d/%d predictors (%.0f%%)\n\n"","
+"0","            n_consistent, n_total, 100 * n_consistent / n_total))"
+"1","Direction consistency: 17/18 predictors (94%)
+
+"
+"0","# Interpretation"
+"0","if (avg_diff < 10 && n_consistent == n_total) {"
+"0","  cat(""INTERPRETATION: Results are ROBUST to alternative DK coding.\n"")"
+"0","  cat(""Both conservative and liberal approaches yield consistent conclusions.\n"")"
+"0","  cat(""The primary findings can be reported with confidence.\n"")"
+"0","} else if (avg_diff < 20 && n_consistent >= n_total * 0.9) {"
+"0","  cat(""INTERPRETATION: Results show MODERATE sensitivity to DK coding.\n"")"
+"0","  cat(""Main findings are consistent, but some effect sizes vary.\n"")"
+"0","  cat(""Results should be interpreted with appropriate caution.\n"")"
+"0","} else {"
+"0","  cat(""INTERPRETATION: Results show SUBSTANTIAL sensitivity to DK coding.\n"")"
+"0","  cat(""Conclusions may depend on the DK coding assumption.\n"")"
+"0","  cat(""Consider discussing this limitation prominently.\n"")"
+"0","}"
+"1","INTERPRETATION: Results show MODERATE sensitivity to DK coding.
+"
+"1","Main findings are consistent, but some effect sizes vary.
+"
+"1","Results should be interpreted with appropriate caution.
+"
+"0","cat(""\n"")"
+"1","
+"
+"0","cat(""===========================================================================\n"")"
+"1","===========================================================================
+"
+"0","cat(""  SENSITIVITY ANALYSIS 3 COMPLETE\n"")"
+"1","  SENSITIVITY ANALYSIS 3 COMPLETE
+"
+"0","cat(""===========================================================================\n"")"
+"1","===========================================================================
+"

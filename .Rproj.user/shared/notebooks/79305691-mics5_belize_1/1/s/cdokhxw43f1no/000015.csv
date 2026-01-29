@@ -1,0 +1,11 @@
+"0","# The condition number provides a global measure of multicollinearity
+# Guidelines: < 30 = acceptable; > 30 = potential issues
+
+X <- model.matrix(model_for_vif)                    # Extract design matrix
+condition_number <- kappa(X, exact = TRUE)          # Calculate condition number
+
+cat(sprintf(""\nCondition number of design matrix: %.1f\n"", condition_number))
+"
+"1","
+Condition number of design matrix: 15.0
+"

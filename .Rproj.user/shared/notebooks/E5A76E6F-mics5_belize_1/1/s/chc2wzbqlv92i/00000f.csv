@@ -1,0 +1,37 @@
+"0",""
+"0","# CREATE PUBLICATION-READY TABLES"
+"0",""
+"0","# Table 1: Sample Characteristics"
+"0","table1_data <- imp_list_with_design[[1]] %>%"
+"0","  mutate(pdv_binary = as.numeric(as.character(pdv_endorsement)))"
+"0",""
+"0","table1 <- table1_data %>%"
+"0","  tbl_summary("
+"0","    include = c(sex, age_group, education, ethnicity, marital_status,"
+"0","                district, child_punishment, hiv_knowledge, pdv_binary),"
+"0","    by = pdv_binary,"
+"0","    label = list("
+"0","      sex ~ ""Sex"","
+"0","      age_group ~ ""Age Group"","
+"0","      education ~ ""Education Level"","
+"0","      ethnicity ~ ""Ethnicity"","
+"0","      marital_status ~ ""Marital Status"","
+"0","      district ~ ""District"","
+"0","      child_punishment ~ ""Child Physical Punishment"","
+"0","      hiv_knowledge ~ ""HIV/AIDS Knowledge"","
+"0","      pdv_binary ~ ""PDV Endorsement"""
+"0","    ),"
+"0","    statistic = list(all_categorical() ~ ""{n} ({p}%)""),"
+"0","    missing = ""ifany"""
+"0","  ) %>%"
+"0","  add_overall() %>%"
+"0","  add_p() %>%"
+"0","  bold_p() %>%"
+"0","  modify_header(label ~ ""**Characteristic**"")"
+"1","[1m[33mError[39m in `modify_header()`:[22m
+[38;5;232m[33m![38;5;232m Error processing `label` argument.
+[33m![38;5;232m Can't select columns that don't exist. ✖ Column `pdv_binary` doesn't exist.
+[36mℹ[38;5;232m Select among columns [34m""sex""[38;5;232m, [34m""age_group""[38;5;232m, [34m""education""[38;5;232m, [34m""ethnicity""[38;5;232m, [34m""marital_status""[38;5;232m, [34m""district""[38;5;232m, [34m""child_punishment""[38;5;232m, and
+  [34m""hiv_knowledge""[38;5;232m[39m
+[90mRun `]8;;x-r-run:rlang::last_trace()rlang::last_trace()]8;;` to see where the error occurred.[39m
+"

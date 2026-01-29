@@ -1,0 +1,545 @@
+---
+title: "Social-Ecological Drivers of IPV Justification in Belize"
+subtitle: "Theoretical Framework Visualization"
+author: "THRIVE-Belize Research Team"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+  pdf_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+# This script generates the theoretical framework figure for:
+# "The Social-Ecological Drivers of Intimate Partner Violence Justification in Belize: 
+#  An Intersectional Priority Cascade Analysis"
+
+# Chunk options
+knitr::opts_chunk$set(
+  fig.width = 12, 
+  fig.height = 10, 
+  dpi = 300,
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+# Check and load required packages
+required_packages <- c("here", "ggplot2", "ggforce")
+
+# Install missing packages (uncomment if needed)
+# install.packages(required_packages[!required_packages %in% installed.packages()[,"Package"]])
+    
+library(here)
+library(ggplot2)
+library(ggforce)  # For geom_circle
+
+# Display project root for verification
+cat("Project root:", here::here(), "\n")
+
+# Create figures directory if it doesn't exist
+if (!dir.exists(here::here("figures"))) {
+  dir.create(here::here("figures"), recursive = TRUE)
+  cat("Created directory:", here::here("figures"), "\n")
+}
+```
+
+# Overview
+
+This script generates a social-ecological framework visualization for the theoretical framework section of the paper examining drivers of physical domestic violence (PDV) justification in Belize.
+
+## Eight Key Variables and Their Associations
+
+| Level | Variable | Theoretical Mechanism | Direction |
+|-------|----------|----------------------|-----------|
+| Individual | Sex | Gendered power dynamics | Risk (+) |
+| Individual | Age | Early socialization periods | Risk (+) |
+| Individual | Education | Protective factor for gender-equitable norms | **Protective (−)** |
+| Relationship | Marital status | Social support and relational control | Risk (+) |
+| Relationship | Childhood punishment | Intergenerational transmission of violence | Risk (+) |
+| Community | District | Structural marginalization (Toledo focus) | Risk (+) |
+| Societal | Ethnicity | Historical positioning (Maya, Mestizo, etc.) | Risk (+) |
+| Societal | HIV knowledge | Health literacy and power inequities | Risk (+) |
+
+# Generate Social-Ecological Framework Figure (Concentric Circles)
+
+```{r framework-circles, fig.cap="Figure 1. Social-Ecological Framework for Physical Domestic Violence Justification in Belize"}
+# SOCIAL-ECOLOGICAL FRAMEWORK FOR IPV JUSTIFICATION
+# Adapted from Heise & Kotsadam (2015) with intersectional framing
+#
+# REVISIONS BASED ON FEEDBACK:
+# 1. Fixed color matching for INDIVIDUAL label
+# 2. Added direction triangles to ALL variables (green=protective, red=risk)
+# 3. Repositioned Marital status and Childhood punishment to avoid overlap
+# 4. Moved Factor Direction legend to lower left
+# 5. Removed confusing arrow to Intersectional box
+# 6. Removed Intersectional Priority Cascade box (belongs in Results)
+# 7. Replaced three arrows with single fat arrow
+
+# Define professional color palette
+colors <- list(
+  societal = "#2E4057",       # Dark blue-gray for outermost
+  community = "#048A81",      # Teal for community
+  relationship = "#54C6EB",   # Light blue for relationship
+  individual = "#8EE3EF",     # Lightest blue for individual
+  individual_text = "#1a6b75", # Darker teal for individual label (matches light blue)
+  outcome = "#C73E1D",        # Red for outcome
+  text_dark = "#1a1a1a",
+  text_light = "#FFFFFF",
+  arrow = "#555555",
+  protective = "#2E7D32",     # Green for protective factors
+  risk = "#C62828"            # Red for risk factors
+)
+
+# Create concentric circles data
+circles <- data.frame(
+  x0 = rep(0, 4),
+  y0 = rep(0, 4),
+  r = c(4.5, 3.5, 2.5, 1.5),
+  level = factor(c("Societal", "Community", "Relationship", "Individual"),
+                 levels = c("Societal", "Community", "Relationship", "Individual"))
+)
+
+# Define variable positions - REVISED to avoid overlaps
+# Individual level (innermost) - Sex and Age at center, Education below
+individual_vars <- data.frame(
+  x = c(-0.5, 0.5, 0),
+  y = c(0.3, 0.3, -0.6),
+  label = c("Sex", "Age", "Education"),
+  mechanism = c("Gendered\npower", "Early\nsocialization", "Protective\nfactor"),
+  effect = c("risk", "risk", "protective")
+)
+
+# Relationship level - REVISED: positioned lower to not overlap with individual
+relationship_vars <- data.frame(
+  x = c(-1.7, 1.7),
+  y = c(-0.3, -0.3),
+  label = c("Marital\nstatus", "Childhood\npunishment"),
+  mechanism = c("Relational\ncontrol", "Intergenerational\ntransmission"),
+  effect = c("risk", "risk")
+)
+
+# Community level
+community_vars <- data.frame(
+  x = c(0),
+  y = c(2.8),
+  label = c("District"),
+  mechanism = c("Structural\nmarginalization"),
+  effect = c("risk")
+)
+
+# Societal level (outermost)
+societal_vars <- data.frame(
+  x = c(-2.8, 2.8),
+  y = c(3.2, 3.2),
+  label = c("Ethnicity", "HIV/AIDS\nknowledge"),
+  mechanism = c("Historical\npositioning", "Health literacy &\npower inequities"),
+  effect = c("risk", "risk")
+)
+
+# Create the plot
+framework_plot <- ggplot() +
+  
+  # Draw concentric circles (outer to inner for proper layering)
+  geom_circle(data = circles[1,], aes(x0 = x0, y0 = y0, r = r),
+              fill = colors$societal, color = "gray30", linewidth = 0.8) +
+  geom_circle(data = circles[2,], aes(x0 = x0, y0 = y0, r = r),
+              fill = colors$community, color = "gray30", linewidth = 0.8) +
+  geom_circle(data = circles[3,], aes(x0 = x0, y0 = y0, r = r),
+              fill = colors$relationship, color = "gray30", linewidth = 0.8) +
+  geom_circle(data = circles[4,], aes(x0 = x0, y0 = y0, r = r),
+              fill = colors$individual, color = "gray30", linewidth = 0.8) +
+  
+  # Add level labels on the left side - FIXED: Individual label color matches its circle
+  annotate("text", x = -4.9, y = 4, label = "SOCIETAL", 
+           fontface = "bold", size = 3.5, color = colors$societal, hjust = 0) +
+  annotate("text", x = -4.9, y = 3, label = "COMMUNITY", 
+           fontface = "bold", size = 3.5, color = colors$community, hjust = 0) +
+  annotate("text", x = -4.9, y = 2, label = "RELATIONSHIP", 
+           fontface = "bold", size = 3.5, color = colors$relationship, hjust = 0) +
+  annotate("text", x = -4.9, y = 1, label = "INDIVIDUAL", 
+           fontface = "bold", size = 3.5, color = colors$individual_text, hjust = 0) +
+  
+  # SOCIETAL level variables with direction triangles
+  geom_tile(data = societal_vars, aes(x = x, y = y),
+            width = 1.4, height = 1.0, fill = "white", color = "gray40", linewidth = 0.5) +
+  geom_text(data = societal_vars, aes(x = x, y = y + 0.15, label = label),
+            size = 3, fontface = "bold", color = colors$text_dark, lineheight = 0.9) +
+  geom_text(data = societal_vars, aes(x = x, y = y - 0.25, label = mechanism),
+            size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  # Risk triangles for societal
+  annotate("point", x = societal_vars$x[1] + 0.55, y = societal_vars$y[1] + 0.35, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  annotate("point", x = societal_vars$x[2] + 0.55, y = societal_vars$y[2] + 0.35, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  
+  # COMMUNITY level variable with direction triangle
+  geom_tile(data = community_vars, aes(x = x, y = y),
+            width = 1.3, height = 0.9, fill = "white", color = "gray40", linewidth = 0.5) +
+  geom_text(data = community_vars, aes(x = x, y = y + 0.15, label = label),
+            size = 3, fontface = "bold", color = colors$text_dark) +
+  geom_text(data = community_vars, aes(x = x, y = y - 0.2, label = mechanism),
+            size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  # Risk triangle for community
+  annotate("point", x = community_vars$x + 0.5, y = community_vars$y + 0.3, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  
+  # RELATIONSHIP level variables with direction triangles
+  geom_tile(data = relationship_vars, aes(x = x, y = y),
+            width = 1.2, height = 0.95, fill = "white", color = "gray40", linewidth = 0.5) +
+  geom_text(data = relationship_vars, aes(x = x, y = y + 0.15, label = label),
+            size = 3, fontface = "bold", color = colors$text_dark, lineheight = 0.9) +
+  geom_text(data = relationship_vars, aes(x = x, y = y - 0.25, label = mechanism),
+            size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  # Risk triangles for relationship
+  annotate("point", x = relationship_vars$x[1] + 0.45, y = relationship_vars$y[1] + 0.32, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  annotate("point", x = relationship_vars$x[2] + 0.45, y = relationship_vars$y[2] + 0.32, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  
+  # INDIVIDUAL level variables with direction triangles
+  geom_tile(data = individual_vars, aes(x = x, y = y),
+            width = 0.9, height = 0.7, fill = "white", color = "gray40", linewidth = 0.5) +
+  geom_text(data = individual_vars, aes(x = x, y = y + 0.1, label = label),
+            size = 3, fontface = "bold", color = colors$text_dark) +
+  geom_text(data = individual_vars, aes(x = x, y = y - 0.15, label = mechanism),
+            size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  # Direction triangles for individual: Sex and Age = risk, Education = protective
+  annotate("point", x = individual_vars$x[1] + 0.35, y = individual_vars$y[1] + 0.25, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  annotate("point", x = individual_vars$x[2] + 0.35, y = individual_vars$y[2] + 0.25, 
+           size = 4, shape = 24, fill = colors$risk, color = colors$risk) +
+  annotate("point", x = individual_vars$x[3] + 0.35, y = individual_vars$y[3] + 0.25, 
+           size = 4, shape = 25, fill = colors$protective, color = colors$protective) +  # Down triangle = protective
+  
+  # SINGLE FAT ARROW from circles to outcome (replacing three arrows)
+  annotate("segment", x = 0, xend = 0, y = -4.5, yend = -5.3,
+           arrow = arrow(length = unit(0.4, "cm"), type = "closed"),
+           linewidth = 2.5, color = colors$arrow) +
+  
+  # Outcome box
+  annotate("rect", xmin = -2.8, xmax = 2.8, ymin = -6.5, ymax = -5.4,
+           fill = colors$outcome, color = "gray30", linewidth = 0.8) +
+  annotate("text", x = 0, y = -5.95, 
+           label = "Physical Domestic Violence\nJustification",
+           size = 4.5, fontface = "bold", color = "white", lineheight = 0.9) +
+  
+  # Legend for protective vs risk factors - MOVED TO LOWER LEFT
+  annotate("rect", xmin = -5.3, xmax = -3.0, ymin = -4.0, ymax = -2.5,
+           fill = "white", color = "gray70", linewidth = 0.5) +
+  annotate("text", x = -4.15, y = -2.7, label = "Factor Direction", 
+           size = 3, fontface = "bold", color = colors$text_dark) +
+  annotate("point", x = -5.0, y = -3.2, size = 5, shape = 25, 
+           fill = colors$protective, color = colors$protective) +
+  annotate("text", x = -4.3, y = -3.2, label = "Protective", size = 2.8, 
+           color = colors$protective, hjust = 0) +
+  annotate("point", x = -5.0, y = -3.7, size = 5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  annotate("text", x = -4.3, y = -3.7, label = "Risk", size = 2.8, 
+           color = colors$risk, hjust = 0) +
+  
+  # Theme
+  coord_fixed(ratio = 1) +
+  theme_void() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold", 
+                              margin = margin(b = 5)),
+    plot.subtitle = element_text(hjust = 0.5, size = 10, color = "gray40",
+                                 margin = margin(b = 10)),
+    plot.caption = element_text(hjust = 0, size = 8, color = "gray50",
+                                margin = margin(t = 15), lineheight = 1.2),
+    plot.margin = margin(15, 15, 25, 15)
+  ) +
+  
+  labs(
+    title = "Figure 1. Social-Ecological Framework for Physical Domestic Violence Justification",
+    subtitle = "Integrated Model with Intersectional and Decolonial Framing (Belize MICS 2015-2016, n=9,446)",
+    caption = paste0(
+      "Adapted from Heise & Kotsadam (2015) social-ecological model with intersectional framing (Bowleg, 2012).\n",
+      "District and ethnicity conceptualized as markers of structural marginalization rather than fixed cultural traits.\n",
+      "▼ = Protective factor (Education); ▲ = Risk factor (all other variables)."
+    )
+  ) +
+  
+  xlim(-5.8, 5.5) +
+  ylim(-7, 5)
+
+# Display the plot
+print(framework_plot)
+```
+
+# Note on Intersectional Priority Cascade
+
+The "Intersectional Priority Cascade" box was removed from the theoretical framework figure because:
+
+1. **Visual clarity**: The figure's purpose is to illustrate the theoretical framework (the eight variables across four social-ecological levels), not the analytical findings.
+
+2. **Logical separation**: The Intersectional Priority Cascade is an **analytical method** introduced in the paper, while the social-ecological framework is the **theoretical foundation**. Mixing them in one figure conflates theory with methodology.
+
+3. **The cascade belongs in results**: The finding that justification peaks at 34.1% at the intersection of adolescence, Maya ethnicity, and rural Toledo is a **result**, best presented in a separate figure or table in the Results section.
+
+**Recommendation**: Create a separate "Intersectional Priority Cascade" figure for the Results section showing how the three factors combine to create the 34.1% peak. This would be a more appropriate placement for that finding.
+
+# Generate Social-Ecological Framework Figure (Horizontal)
+
+```{r framework-horizontal, fig.cap="Figure 1 (Alternative). Social-Ecological Drivers of PDV Justification - Horizontal Flow"}
+# HORIZONTAL FLOW VERSION - REVISED
+#
+# REVISIONS BASED ON FEEDBACK:
+# 1. Variable boxes now match colors of their level headers
+# 2. Added direction triangles to ALL variables
+
+# Define colors
+colors <- list(
+  societal = "#2E4057",
+  community = "#048A81", 
+  relationship = "#54C6EB",
+  individual = "#8EE3EF",
+  outcome = "#C73E1D",
+  arrow = "#555555",
+  protective = "#2E7D32",
+  risk = "#C62828",
+  text_light = "#FFFFFF",
+  text_dark = "#1a1a1a"
+)
+
+# Create horizontal plot
+horizontal_plot <- ggplot() +
+  
+  # Level header boxes (top row)
+  annotate("rect", xmin = 0.2, xmax = 2.2, ymin = 3.7, ymax = 4.3,
+           fill = colors$societal, color = "gray30", linewidth = 0.6) +
+  annotate("text", x = 1.2, y = 4, label = "SOCIETAL", 
+           size = 3.5, fontface = "bold", color = "white") +
+  
+  annotate("rect", xmin = 2.7, xmax = 4.2, ymin = 3.7, ymax = 4.3,
+           fill = colors$community, color = "gray30", linewidth = 0.6) +
+  annotate("text", x = 3.45, y = 4, label = "COMMUNITY", 
+           size = 3.5, fontface = "bold", color = "white") +
+  
+  annotate("rect", xmin = 4.7, xmax = 6.7, ymin = 3.7, ymax = 4.3,
+           fill = colors$relationship, color = "gray30", linewidth = 0.6) +
+  annotate("text", x = 5.7, y = 4, label = "RELATIONSHIP", 
+           size = 3.5, fontface = "bold", color = "white") +
+  
+  annotate("rect", xmin = 7.2, xmax = 9.8, ymin = 3.7, ymax = 4.3,
+           fill = colors$individual, color = "gray30", linewidth = 0.6) +
+  annotate("text", x = 8.5, y = 4, label = "INDIVIDUAL", 
+           size = 3.5, fontface = "bold", color = colors$text_dark) +
+  
+  # Connecting bracket below levels
+  annotate("segment", x = 0.2, xend = 9.8, y = 3.5, yend = 3.5,
+           linewidth = 0.8, color = colors$arrow) +
+  annotate("segment", x = 0.2, xend = 0.2, y = 3.5, yend = 3.3,
+           linewidth = 0.8, color = colors$arrow) +
+  annotate("segment", x = 9.8, xend = 9.8, y = 3.5, yend = 3.3,
+           linewidth = 0.8, color = colors$arrow) +
+  
+  # SOCIETAL variables (dark blue fill matching header)
+  annotate("rect", xmin = 0.3, xmax = 1.3, ymin = 1.6, ymax = 3.0,
+           fill = colors$societal, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 0.8, y = 2.6, label = "Ethnicity", 
+           size = 2.8, fontface = "bold", color = "white") +
+  annotate("text", x = 0.8, y = 2.1, label = "Historical\npositioning", 
+           size = 2.2, fontface = "italic", color = "gray80", lineheight = 0.85) +
+  annotate("point", x = 1.15, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  annotate("rect", xmin = 1.5, xmax = 2.5, ymin = 1.6, ymax = 3.0,
+           fill = colors$societal, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 2, y = 2.6, label = "HIV/AIDS\nknowledge", 
+           size = 2.8, fontface = "bold", color = "white", lineheight = 0.9) +
+  annotate("text", x = 2, y = 2.0, label = "Health\nliteracy", 
+           size = 2.2, fontface = "italic", color = "gray80", lineheight = 0.85) +
+  annotate("point", x = 2.35, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  # COMMUNITY variable (teal fill matching header)
+  annotate("rect", xmin = 2.95, xmax = 3.95, ymin = 1.6, ymax = 3.0,
+           fill = colors$community, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 3.45, y = 2.6, label = "District", 
+           size = 2.8, fontface = "bold", color = "white") +
+  annotate("text", x = 3.45, y = 2.1, label = "Structural\nmarginalization", 
+           size = 2.2, fontface = "italic", color = "gray90", lineheight = 0.85) +
+  annotate("point", x = 3.8, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  # RELATIONSHIP variables (light blue fill matching header)
+  annotate("rect", xmin = 4.45, xmax = 5.55, ymin = 1.6, ymax = 3.0,
+           fill = colors$relationship, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 5, y = 2.6, label = "Marital\nstatus", 
+           size = 2.8, fontface = "bold", color = colors$text_dark, lineheight = 0.9) +
+  annotate("text", x = 5, y = 2.0, label = "Relational\ncontrol", 
+           size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  annotate("point", x = 5.4, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  annotate("rect", xmin = 5.85, xmax = 6.95, ymin = 1.6, ymax = 3.0,
+           fill = colors$relationship, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 6.4, y = 2.6, label = "Childhood\npunishment", 
+           size = 2.8, fontface = "bold", color = colors$text_dark, lineheight = 0.9) +
+  annotate("text", x = 6.4, y = 2.0, label = "Intergenerational\ntransmission", 
+           size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  annotate("point", x = 6.8, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  # INDIVIDUAL variables (lightest blue fill matching header)
+  annotate("rect", xmin = 7.25, xmax = 8.05, ymin = 1.6, ymax = 3.0,
+           fill = colors$individual, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 7.65, y = 2.6, label = "Sex", 
+           size = 2.8, fontface = "bold", color = colors$text_dark) +
+  annotate("text", x = 7.65, y = 2.1, label = "Gendered\npower", 
+           size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  annotate("point", x = 7.9, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  annotate("rect", xmin = 8.15, xmax = 8.95, ymin = 1.6, ymax = 3.0,
+           fill = colors$individual, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 8.55, y = 2.6, label = "Age", 
+           size = 2.8, fontface = "bold", color = colors$text_dark) +
+  annotate("text", x = 8.55, y = 2.1, label = "Early\nsocialization", 
+           size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  annotate("point", x = 8.8, y = 2.85, size = 3.5, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  
+  annotate("rect", xmin = 9.05, xmax = 9.95, ymin = 1.6, ymax = 3.0,
+           fill = colors$individual, color = "gray40", linewidth = 0.4) +
+  annotate("text", x = 9.5, y = 2.6, label = "Education", 
+           size = 2.8, fontface = "bold", color = colors$text_dark) +
+  annotate("text", x = 9.5, y = 2.1, label = "Protective\nfactor", 
+           size = 2.2, fontface = "italic", color = "gray50", lineheight = 0.85) +
+  # PROTECTIVE triangle (down) for Education
+  annotate("point", x = 9.8, y = 2.85, size = 3.5, shape = 25, 
+           fill = colors$protective, color = colors$protective) +
+  
+  # Arrow to outcome
+  annotate("segment", x = 5, xend = 5, y = 1.4, yend = 0.7,
+           arrow = arrow(length = unit(0.3, "cm"), type = "closed"),
+           linewidth = 1.5, color = colors$arrow) +
+  
+  # Outcome box
+  annotate("rect", xmin = 2.5, xmax = 7.5, ymin = -0.1, ymax = 0.6,
+           fill = colors$outcome, color = "gray30", linewidth = 0.8) +
+  annotate("text", x = 5, y = 0.25, 
+           label = "Physical Domestic Violence Justification",
+           size = 3.5, fontface = "bold", color = "white") +
+  
+  # Legend for direction
+  annotate("rect", xmin = 8.3, xmax = 10.0, ymin = 0.8, ymax = 1.4,
+           fill = "white", color = "gray70", linewidth = 0.4) +
+  annotate("point", x = 8.6, y = 1.2, size = 3, shape = 25, 
+           fill = colors$protective, color = colors$protective) +
+  annotate("text", x = 9.3, y = 1.2, label = "Protective", size = 2.3, 
+           color = colors$protective) +
+  annotate("point", x = 8.6, y = 0.95, size = 3, shape = 24, 
+           fill = colors$risk, color = colors$risk) +
+  annotate("text", x = 9.3, y = 0.95, label = "Risk", size = 2.3, 
+           color = colors$risk) +
+  
+  # Theme
+  theme_void() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 12, face = "bold", margin = margin(b = 5)),
+    plot.subtitle = element_text(hjust = 0.5, size = 9, color = "gray40", margin = margin(b = 10)),
+    plot.caption = element_text(hjust = 0, size = 7.5, color = "gray50", margin = margin(t = 10), lineheight = 1.1),
+    plot.margin = margin(10, 10, 15, 10)
+  ) +
+  
+  labs(
+    title = "Figure 1. Social-Ecological Framework for PDV Justification in Belize",
+    subtitle = "Eight Variables Across Four Nested Levels (MICS 2015-2016, n=9,446)",
+    caption = "Adapted from Heise & Kotsadam (2015). District and ethnicity framed as structural marginalization (Bowleg, 2012).\n▼ = Protective; ▲ = Risk factor."
+  ) +
+  
+  coord_cartesian(xlim = c(-0.1, 10.3), ylim = c(-0.4, 4.5))
+
+print(horizontal_plot)
+```
+
+# Summary of Revisions
+
+## Circle Figure Changes:
+| Issue | Fix Applied |
+|-------|-------------|
+| 1. "INDIVIDUAL" label color mismatch | Changed to teal (#1a6b75) to match light blue circle |
+| 2. Only Education had direction triangle | Added red ▲ triangles to all 7 risk variables |
+| 3. Marital status/Childhood punishment overlap | Repositioned to y = -0.3 (lower in relationship ring) |
+| 4. Factor Direction legend overlapped HIV/AIDS | Moved legend to lower left (x = -5.3 to -3.0, y = -4.0 to -2.5) |
+| 5. Confusing red arrow to Intersectional box | Removed entirely |
+| 6. Intersectional Priority Cascade box unclear | Removed; belongs in Results section (see rationale above) |
+| 7. Three arrows to outcome | Replaced with single fat arrow (linewidth = 2.5) |
+
+## Horizontal Figure Changes:
+| Issue | Fix Applied |
+|-------|-------------|
+| 1. Variable boxes white, not matching headers | Variables now filled with same colors as their level headers |
+| 2. No direction triangles on variables | Added ▲ (risk) or ▼ (protective) to all 8 variables |
+
+# Save Figures
+
+```{r save-figures}
+# Save concentric circles version
+ggsave(
+  filename = here::here("figures", "IPV_SocialEcological_Framework.png"),
+  plot = framework_plot,
+  width = 12,
+  height = 10,
+  dpi = 300,
+  bg = "white"
+)
+
+ggsave(
+  filename = here::here("figures", "IPV_SocialEcological_Framework.pdf"),
+  plot = framework_plot,
+  width = 12,
+  height = 10,
+  bg = "white"
+)
+
+ggsave(
+  filename = here::here("figures", "IPV_SocialEcological_Framework.tiff"),
+  plot = framework_plot,
+  width = 12,
+  height = 10,
+  dpi = 300,
+  bg = "white",
+  compression = "lzw"
+)
+
+# Save horizontal version
+ggsave(
+  filename = here::here("figures", "IPV_SocialEcological_Framework_horizontal.png"),
+  plot = horizontal_plot,
+  width = 11,
+  height = 5.5,
+  dpi = 300,
+  bg = "white"
+)
+
+ggsave(
+  filename = here::here("figures", "IPV_SocialEcological_Framework_horizontal.pdf"),
+  plot = horizontal_plot,
+  width = 11,
+  height = 5.5,
+  bg = "white"
+)
+
+# Confirmation
+cat("\nFigures saved to:", here::here("figures"), "\n")
+cat("Files created:\n")
+cat("  - IPV_SocialEcological_Framework.png (concentric circles)\n")
+cat("  - IPV_SocialEcological_Framework.pdf\n")
+cat("  - IPV_SocialEcological_Framework.tiff\n")
+cat("  - IPV_SocialEcological_Framework_horizontal.png (alternative)\n")
+cat("  - IPV_SocialEcological_Framework_horizontal.pdf\n")
+```
+
+# Session Information
+
+```{r session-info}
+sessionInfo()
+```

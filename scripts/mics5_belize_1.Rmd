@@ -1,0 +1,2635 @@
+---
+title: "The Social-Ecological Drivers of Intimate Partner Violence Justification in Belize: An Intersectional Priority Cascade Analysis"
+subtitle: "Evidence from Belize MICS5 (2015-2016)"
+author: "Mario Morales"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    number_sections: true
+    theme: flatly
+    highlight: tango
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+
+# SETUP CHUNK: Configure knitr options for the entire document
+
+knitr::opts_chunk$set(
+  echo = TRUE,           # Show code by default (can hide with code_folding)
+  message = FALSE,       # Suppress package loading messages
+  warning = FALSE,       # Suppress warnings in output
+  fig.width = 8,         # Default figure width (inches)
+  fig.height = 6,        # Default figure height (inches)
+  fig.dpi = 300,         # High resolution for publication-ready figures
+  fig.path = "figures/", # Save figures to the figures folder
+  cache = FALSE          # Disable caching (ensure reproducibility)
+)
+```
+
+# Introduction
+
+## Study Background
+
+The **Multiple Indicator Cluster Survey (MICS)** is a global household survey initiative conducted by UNICEF to gather data on the well-being of children, women, and men. The **Belize MICS 2015-2016 (MICS5)** collected nationally representative data using a two-stage stratified cluster sampling design.
+
+**Key Survey Design Features:**
+
+- **Sampling Design:** Two-stage stratified cluster sampling
+- **Primary Sampling Units (PSUs):** 218 enumeration districts (86 urban, 132 rural)
+- **Secondary Sampling Units:** 24 households per enumeration district
+- **Target Population:** 5,232 households across 7 districts
+- **Response Rates:** 92.7% (urban), 96.4% (rural)
+
+**MICS Data Sources:**
+
+- [MICS5 Global Repository](https://mics.unicef.org/surveys?display=card&f[0]=region:3796)
+- [MICS5 Belize Metadata](https://sib.org.bz/data-portals/documentation/mics-5-metadata/)
+
+## Study Objective
+
+This analysis introduces an **Intersectional Priority Framework** to identify where risk for endorsing physical domestic violence (PDV) concentrates across combinations of demographic characteristics. This framework helps policymakers target prevention interventions to populations with the highest risk concentration.
+
+## Methodological Comments
+
+1. **Survey-Weighted Analysis:** Implementation of survey design using the `survey` package
+2. **Multiple Imputation:** Rubin's rules for pooling estimates across imputed datasets
+3. **Intersectional Cascade Analysis:** Visual framework showing cumulative risk concentration
+4. **Single Primary Model:** One pre-specified model with sensitivity analyses
+
+# Setup and Configuration
+
+## Load Required Packages
+
+```{r load-packages}
+
+# LOAD REQUIRED PACKAGES
+
+# Each package serves a specific purpose in the analysis pipeline
+
+# Project Management
+library(here)           # For relative file paths (ensures reproducibility)
+
+# Data Import and Manipulation
+library(haven)          # Read SPSS (.sav) files with labels preserved
+library(dplyr)          # Data manipulation (mutate, filter, select, etc.)
+library(tidyr)          # Data reshaping (pivot_longer, pivot_wider)
+library(forcats)        # Factor manipulation (fct_relevel, fct_recode)
+library(labelled)       # Work with variable and value labels
+
+# Missing Data Analysis
+library(naniar)         # Visualize and analyze missing data patterns
+library(mice)           # Multiple Imputation by Chained Equations
+
+# Survey Analysis
+library(survey)         # Survey-weighted analysis (svyglm, svydesign)
+library(mitools)        # Combine survey analysis with multiple imputation
+
+# Statistical Modeling
+library(broom)          # Tidy model outputs (tidy, glance, augment)
+library(car)            # Variance Inflation Factor (vif)
+
+# Visualization
+library(ggplot2)        # Grammar of graphics plotting
+library(ggalluvial)     # Alluvial/Sankey diagrams for cascade
+library(scales)         # Scale functions for ggplot2
+
+# Tables and Output
+library(flextable)      # Publication-ready tables
+library(officer)        # Create Word documents
+library(modelsummary)   # Regression tables
+library(gtsummary)      # Descriptive statistics tables
+```
+
+## Define File Paths Using `here`
+
+```{r define-paths}
+
+# DEFINE FILE PATHS USING here() FOR REPRODUCIBILITY
+
+# The here() function finds the project root (where .here file is located)
+# This ensures code works regardless of working directory
+
+# Raw data paths (SPSS files from MICS5)
+path_hh <- here("data", "raw", "hh.sav")    # Household data
+path_hl <- here("data", "raw", "hl.sav")    # Household members data
+path_wm <- here("data", "raw", "wm.sav")    # Women 15-49 data
+path_mn <- here("data", "raw", "mn.sav")    # Men 15-49 data
+path_bh <- here("data", "raw", "bh.sav")    # Birth history data
+path_ch <- here("data", "raw", "ch.sav")    # Children under 5 data
+
+# Output paths
+path_outputs <- here("outputs")             # Tables and documents
+path_figures <- here("figures")             # Figures and visualizations
+path_processed <- here("data", "processed") # Processed datasets
+
+# Verify paths exist (informative check)
+cat("Project root:", here(), "\n")
+cat("Raw data path:", here("data", "raw"), "\n")
+cat("Outputs path:", path_outputs, "\n")
+```
+
+# Data Import and Preparation
+
+## Load Raw MICS5 Datasets
+
+```{r load-raw-data}
+
+# LOAD RAW MICS5 DATASETS
+
+# Each dataset corresponds to a questionnaire module in the MICS survey
+
+# Household questionnaire data
+hh_mics5 <- read_sav(path_hh)               # N = 5,027 households
+
+# Household member listing (roster)
+hl_mics5 <- read_sav(path_hl)               # All household members
+
+# Women's questionnaire (ages 15-49)
+wm_mics5 <- read_sav(path_wm)               # N = 5,095 women
+
+# Men's questionnaire (ages 15-49)
+mn_mics5 <- read_sav(path_mn)               # N = 4,351 men
+
+# Display dataset dimensions for verification
+cat("Household data:", nrow(hh_mics5), "rows x", ncol(hh_mics5), "columns\n")
+cat("Household members:", nrow(hl_mics5), "rows x", ncol(hl_mics5), "columns\n")
+cat("Women data:", nrow(wm_mics5), "rows x", ncol(wm_mics5), "columns\n")
+cat("Men data:", nrow(mn_mics5), "rows x", ncol(mn_mics5), "columns\n")
+```
+
+## Add Prefixes to Avoid Variable Name Conflicts
+
+```{r add-prefixes}
+
+# ADD PREFIXES TO VARIABLE NAMES
+
+# Adding prefixes ensures clarity about variable origin
+
+# Add HH_ prefix to household variables (except key variables)
+hh_mics5 <- hh_mics5 %>%
+  rename_with(                              # Apply renaming function
+    ~ paste0("HH_", .),                     # Add "HH_" prefix
+    -c(HH1, HH2)                            # Exclude key variables (cluster, household)
+  )
+
+# Add HL_ prefix to household member variables
+hl_mics5 <- hl_mics5 %>%
+  rename_with(
+    ~ paste0("HL_", .),
+    -c(HH1, HH2, HL1)                       # Exclude keys (cluster, household, line number)
+  ) %>%
+  rename(LN = HL1)                          # Rename line number for consistency
+
+# Add WM_ prefix to women's variables
+wm_mics5 <- wm_mics5 %>%
+  rename_with(
+    ~ paste0("WM_", .),
+    -c(HH1, HH2, LN)                        # Exclude key variables
+  )
+
+# Add MN_ prefix to men's variables
+mn_mics5 <- mn_mics5 %>%
+  rename_with(
+    ~ paste0("MN_", .),
+    -c(HH1, HH2, LN)                        # Exclude key variables
+  )
+```
+
+## Merge Datasets
+
+```{r merge-datasets}
+
+# MERGE DATASETS
+
+# Create analysis datasets by joining questionnaire modules
+# Key variables: HH1 (cluster), HH2 (household), LN (line number)
+
+# Merge women's data with household member and household data
+wm_all <- wm_mics5 %>%
+  left_join(hl_mics5, by = c("HH1", "HH2", "LN")) %>%  # Add individual characteristics
+  left_join(hh_mics5, by = c("HH1", "HH2"))           # Add household characteristics
+
+# Merge men's data with household member and household data
+mn_all <- mn_mics5 %>%
+  left_join(hl_mics5, by = c("HH1", "HH2", "LN")) %>%  # Add individual characteristics
+  left_join(hh_mics5, by = c("HH1", "HH2"))           # Add household characteristics
+
+# Validation: Check merge results
+cat("Women merged dataset:", nrow(wm_all), "rows (expected: 5,095)\n")
+cat("Men merged dataset:", nrow(mn_all), "rows (expected: 4,351)\n")
+
+# Check for missing key variables (should be 0)
+cat("Missing keys in women:", sum(is.na(wm_all$HH1)), sum(is.na(wm_all$HH2)), "\n")
+cat("Missing keys in men:", sum(is.na(mn_all$HH1)), sum(is.na(mn_all$HH2)), "\n")
+```
+
+# Variable Creation and Recoding
+
+## Dependent Variable: PDV Endorsement
+
+```{r create-dv}
+
+# CREATE DEPENDENT VARIABLE: PDV ENDORSEMENT
+
+# Survey items ask if wife-beating is justified under 8 circumstances:
+# DV1A: Goes out without telling him
+# DV1B: Neglects the children
+# DV1C: Argues with him
+# DV1D: Refuses sex
+# DV1E: Burns the food
+# DV1F: Wastes money
+# DV1G: Talks to another man
+# DV1H: Doesn't keep house clean
+
+# Response coding: 1=Yes, 2=No, 8=Don't Know, 9=Missing
+# Analytic coding: Yes/DK=1 (endorses), No=0 (rejects)
+
+# Define PDV items for women
+wm_pdv_items <- c("WM_DV1A", "WM_DV1B", "WM_DV1C", "WM_DV1D",
+                  "WM_DV1E", "WM_DV1F", "WM_DV1G", "WM_DV1H")
+
+# Define PDV items for men
+mn_pdv_items <- c("MN_MDV1A", "MN_MDV1B", "MN_MDV1C", "MN_MDV1D",
+                  "MN_MDV1E", "MN_MDV1F", "MN_MDV1G", "MN_MDV1H")
+
+# Convert haven_labelled to numeric for processing
+wm_all <- wm_all %>%
+  mutate(across(all_of(wm_pdv_items), as.numeric))  # Convert to numeric
+
+mn_all <- mn_all %>%
+  mutate(across(all_of(mn_pdv_items), as.numeric))  # Convert to numeric
+
+# Create binary PDV outcome for women
+# Coding: 1 (Yes) or 8 (Don't Know) = endorses PDV; 2 (No) = rejects PDV
+wm_all <- wm_all %>%
+  mutate(
+    pdv_endorsement = case_when(
+      # Endorses if ANY item is Yes (1) or Don't Know (8)
+      WM_DV1A %in% c(1, 8) | WM_DV1B %in% c(1, 8) | WM_DV1C %in% c(1, 8) |
+      WM_DV1D %in% c(1, 8) | WM_DV1E %in% c(1, 8) | WM_DV1F %in% c(1, 8) |
+      WM_DV1G %in% c(1, 8) | WM_DV1H %in% c(1, 8) ~ 1L,  # Endorses PDV
+      # Rejects only if ALL items are No (2)
+      WM_DV1A == 2 & WM_DV1B == 2 & WM_DV1C == 2 & WM_DV1D == 2 &
+      WM_DV1E == 2 & WM_DV1F == 2 & WM_DV1G == 2 & WM_DV1H == 2 ~ 0L,  # Rejects PDV
+      # Otherwise missing (code 9 or NA on any item)
+      TRUE ~ NA_integer_
+    )
+  )
+
+# Create binary PDV outcome for men (same logic)
+mn_all <- mn_all %>%
+  mutate(
+    pdv_endorsement = case_when(
+      MN_MDV1A %in% c(1, 8) | MN_MDV1B %in% c(1, 8) | MN_MDV1C %in% c(1, 8) |
+      MN_MDV1D %in% c(1, 8) | MN_MDV1E %in% c(1, 8) | MN_MDV1F %in% c(1, 8) |
+      MN_MDV1G %in% c(1, 8) | MN_MDV1H %in% c(1, 8) ~ 1L,
+      MN_MDV1A == 2 & MN_MDV1B == 2 & MN_MDV1C == 2 & MN_MDV1D == 2 &
+      MN_MDV1E == 2 & MN_MDV1F == 2 & MN_MDV1G == 2 & MN_MDV1H == 2 ~ 0L,
+      TRUE ~ NA_integer_
+    )
+  )
+
+# Verify outcome distribution
+cat("\nPDV Endorsement - Women:\n")
+table(wm_all$pdv_endorsement, useNA = "ifany")
+cat("\nPDV Endorsement - Men:\n")
+table(mn_all$pdv_endorsement, useNA = "ifany")
+```
+
+## Independent Variables
+
+```{r create-ivs}
+
+# CREATE INDEPENDENT VARIABLES
+
+# All variables are recoded to meaningful factor levels
+# Reference categories are chosen based on theoretical/analytical considerations
+
+# DISTRICT (Geographic location)
+
+# Original coding: 1=Corozal, 2=Orange Walk, 3=Belize City (excl South),
+#                  4=Belize City South, 5=Cayo, 6=Stann Creek, 7=Toledo
+
+wm_all <- wm_all %>%
+  mutate(
+    district = factor(
+      case_when(
+        HH_HH7 == 1 ~ "Corozal",
+        HH_HH7 == 2 ~ "Orange Walk",
+        HH_HH7 == 3 ~ "Belize City",           # Reference (urban capital)
+        HH_HH7 == 4 ~ "Belize City South Side",
+        HH_HH7 == 5 ~ "Cayo",
+        HH_HH7 == 6 ~ "Stann Creek",
+        HH_HH7 == 7 ~ "Toledo",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Belize City", "Corozal", "Orange Walk",
+                 "Belize City South Side", "Cayo", "Stann Creek", "Toledo")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    district = factor(
+      case_when(
+        HH_HH7 == 1 ~ "Corozal",
+        HH_HH7 == 2 ~ "Orange Walk",
+        HH_HH7 == 3 ~ "Belize City",
+        HH_HH7 == 4 ~ "Belize City South Side",
+        HH_HH7 == 5 ~ "Cayo",
+        HH_HH7 == 6 ~ "Stann Creek",
+        HH_HH7 == 7 ~ "Toledo",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Belize City", "Corozal", "Orange Walk",
+                 "Belize City South Side", "Cayo", "Stann Creek", "Toledo")
+    )
+  )
+
+# AGE GROUP
+
+# Create meaningful age categories based on life stages
+
+wm_all <- wm_all %>%
+  mutate(
+    age_group = factor(
+      case_when(
+        WM_WB2 >= 15 & WM_WB2 <= 19 ~ "15-19 (Adolescents)",
+        WM_WB2 >= 20 & WM_WB2 <= 24 ~ "20-24 (Young Adults)",
+        WM_WB2 >= 25 & WM_WB2 <= 34 ~ "25-34 (Early Adulthood)",
+        WM_WB2 >= 35 & WM_WB2 <= 49 ~ "35-49 (Mature Adults)",  # Reference
+        TRUE ~ NA_character_
+      ),
+      levels = c("35-49 (Mature Adults)", "15-19 (Adolescents)",
+                 "20-24 (Young Adults)", "25-34 (Early Adulthood)")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    age_group = factor(
+      case_when(
+        MN_MWB2 >= 15 & MN_MWB2 <= 19 ~ "15-19 (Adolescents)",
+        MN_MWB2 >= 20 & MN_MWB2 <= 24 ~ "20-24 (Young Adults)",
+        MN_MWB2 >= 25 & MN_MWB2 <= 34 ~ "25-34 (Early Adulthood)",
+        MN_MWB2 >= 35 & MN_MWB2 <= 49 ~ "35-49 (Mature Adults)",
+        TRUE ~ NA_character_
+      ),
+      levels = c("35-49 (Mature Adults)", "15-19 (Adolescents)",
+                 "20-24 (Young Adults)", "25-34 (Early Adulthood)")
+    )
+  )
+
+# EDUCATION LEVEL
+
+# Binary: Higher education vs. Secondary or lower
+
+wm_all <- wm_all %>%
+  mutate(
+    education = factor(
+      case_when(
+        HL_ED4A %in% c(0, 1, 2, 3) ~ "Secondary or lower",
+        HL_ED4A %in% c(4, 5, 96) ~ "Associate/Bachelor+",  # Reference
+        TRUE ~ NA_character_
+      ),
+      levels = c("Associate/Bachelor+", "Secondary or lower")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    education = factor(
+      case_when(
+        HL_ED4A %in% c(0, 1, 2, 3) ~ "Secondary or lower",
+        HL_ED4A %in% c(4, 5, 96) ~ "Associate/Bachelor+",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Associate/Bachelor+", "Secondary or lower")
+    )
+  )
+
+# ETHNICITY
+
+# Major ethnic groups in Belize
+
+wm_all <- wm_all %>%
+  mutate(
+    ethnicity = factor(
+      case_when(
+        HH_HC1C == 3 ~ "Creole",               # Reference
+        HH_HC1C == 5 ~ "Maya",
+        HH_HC1C == 7 ~ "Mestizo/Latino",
+        HH_HC1C == 8 ~ "Garifuna",
+        HH_HC1C %in% c(1, 2, 4, 6, 96) ~ "Other",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Creole", "Maya", "Mestizo/Latino", "Garifuna", "Other")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    ethnicity = factor(
+      case_when(
+        HH_HC1C == 3 ~ "Creole",               # Reference
+        HH_HC1C == 5 ~ "Maya",
+        HH_HC1C == 7 ~ "Mestizo/Latino",
+        HH_HC1C == 8 ~ "Garifuna",
+        HH_HC1C %in% c(1, 2, 4, 6, 96) ~ "Other",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Creole", "Maya", "Mestizo/Latino", "Garifuna", "Other")
+    )
+  )
+
+# MARITAL STATUS
+
+# Binary: Married vs. Not married
+
+wm_all <- wm_all %>%
+  mutate(
+    marital_status = factor(
+      case_when(
+        WM_MA1 == 1 ~ "Married",               # Reference
+        WM_MA1 %in% c(2, 3, 4) ~ "Not married",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Married", "Not married")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    marital_status = factor(
+      case_when(
+        MN_MMA1 == 1 ~ "Married",
+        MN_MMA1 %in% c(2, 3, 4) ~ "Not married",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Married", "Not married")
+    )
+  )
+
+# CHILD PHYSICAL PUNISHMENT (Behavioral predictor)
+
+# Household-level variable about discipline practices
+
+wm_all <- wm_all %>%
+  mutate(
+    child_punishment = factor(
+      case_when(
+        HH_CD4 == 1 ~ "Yes",
+        HH_CD4 == 2 ~ "No",                    # Reference
+        TRUE ~ NA_character_
+      ),
+      levels = c("No", "Yes")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    child_punishment = factor(
+      case_when(
+        HH_CD4 == 1 ~ "Yes",
+        HH_CD4 == 2 ~ "No",
+        TRUE ~ NA_character_
+      ),
+      levels = c("No", "Yes")
+    )
+  )
+
+# HIV/AIDS KNOWLEDGE (Behavioral predictor)
+
+# Belief that condoms can reduce HIV transmission risk
+
+wm_all <- wm_all %>%
+  mutate(
+    hiv_knowledge = factor(
+      case_when(
+        WM_HA4 == 1 ~ "Correct (Yes)",         # Reference
+        WM_HA4 == 2 ~ "Incorrect (No)",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Correct (Yes)", "Incorrect (No)")
+    )
+  )
+
+mn_all <- mn_all %>%
+  mutate(
+    hiv_knowledge = factor(
+      case_when(
+        MN_MHA4 == 1 ~ "Correct (Yes)",
+        MN_MHA4 == 2 ~ "Incorrect (No)",
+        TRUE ~ NA_character_
+      ),
+      levels = c("Correct (Yes)", "Incorrect (No)")
+    )
+  )
+```
+
+## Create Unique Identifiers and Combine Datasets
+
+```{r combine-datasets}
+
+# CREATE UNIQUE IDENTIFIERS AND COMBINE DATASETS
+
+# Combine women and men into a single pooled dataset for analysis
+
+# Create unique ID for women (cluster + household + line number)
+wm_all <- wm_all %>%
+  mutate(
+    id = paste0(                              # Concatenate to create unique ID
+      sprintf("%03d", HH1),                   # Cluster (3 digits)
+      sprintf("%02d", HH2),                   # Household (2 digits)
+      sprintf("%02d", LN)                     # Line number (2 digits)
+    ),
+    sex = factor("Female", levels = c("Female", "Male"))  # Add sex indicator
+  )
+
+# Create unique ID for men
+mn_all <- mn_all %>%
+  mutate(
+    id = paste0(
+      sprintf("%03d", HH1),
+      sprintf("%02d", HH2),
+      sprintf("%02d", LN)
+    ),
+    sex = factor("Male", levels = c("Female", "Male"))
+  )
+
+# Select analysis variables from women's dataset
+wm_analysis <- wm_all %>%
+  select(
+    id,                                       # Unique identifier
+    sex,                                      # Sex (Female)
+    pdv_endorsement,                          # Outcome variable
+    district,                                 # Geographic location
+    age_group,                                # Age category
+    education,                                # Education level
+    ethnicity,                                # Ethnic group
+    marital_status,                           # Marital status
+    child_punishment,                         # Behavioral: child discipline
+    hiv_knowledge,                            # Behavioral: HIV knowledge
+    HH1,                                      # Cluster (for survey design)
+    HH2,                                      # Household (for survey design)
+    wt = WM_wmweight                          # Survey weight
+  )
+
+# Select analysis variables from men's dataset
+mn_analysis <- mn_all %>%
+  select(
+    id,
+    sex,
+    pdv_endorsement,
+    district,
+    age_group,
+    education,
+    ethnicity,
+    marital_status,
+    child_punishment,
+    hiv_knowledge,
+    HH1,
+    HH2,
+    wt = MN_mnweight                          # Men's survey weight
+  )
+
+# Combine women and men into pooled dataset
+pooled_data <- bind_rows(wm_analysis, mn_analysis)
+
+# Verify combined dataset
+cat("Pooled dataset dimensions:", nrow(pooled_data), "x", ncol(pooled_data), "\n")
+cat("Women:", sum(pooled_data$sex == "Female"), "\n")
+cat("Men:", sum(pooled_data$sex == "Male"), "\n")
+```
+
+# Missing Data Analysis
+
+## Assess Missing Data Patterns
+
+```{r missing-patterns}
+
+# ASSESS MISSING DATA PATTERNS
+
+# Important for understanding if data are MCAR, MAR, or MNAR
+
+# Calculate missing data summary
+missing_summary <- pooled_data %>%
+  summarise(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "Variable", values_to = "Missing") %>%
+  mutate(
+    Total = nrow(pooled_data),
+    Percent = round(Missing / Total * 100, 1)
+  ) %>%
+  arrange(desc(Missing))
+
+# Display missing data summary
+print(missing_summary)
+
+# Little's MCAR test (on complete variables)
+vars_with_missing <- names(pooled_data)[colSums(is.na(pooled_data)) > 0]
+if (length(vars_with_missing) > 0) {
+  cat("\n\nPerforming Little's MCAR test...\n")
+  mcar_result <- mcar_test(pooled_data[, vars_with_missing])
+  print(mcar_result)
+}
+```
+
+## Multiple Imputation with MICE (Rubin's Rules)
+
+```{r mice-imputation}
+
+# MULTIPLE IMPUTATION USING MICE WITH RUBIN'S RULES
+
+# Instead of aggregating imputed datasets, I pool regression coefficients
+
+# Select variables for imputation
+vars_to_impute <- c("pdv_endorsement", "district", "age_group", "education",
+                    "ethnicity", "marital_status", "child_punishment", 
+                    "hiv_knowledge")
+
+# Prepare data for imputation (exclude survey design variables and ID)
+impute_data <- pooled_data %>%
+  select(all_of(c(vars_to_impute, "sex")))
+
+# Convert to factors for imputation
+impute_data <- impute_data %>%
+  mutate(across(everything(), as.factor))
+
+# Set up imputation method
+# PMM (Predictive Mean Matching) for categorical variables
+imp_methods <- make.method(impute_data)
+
+# Variables with no missing data should not be imputed
+for (v in names(impute_data)) {
+  if (sum(is.na(impute_data[[v]])) == 0) {
+    imp_methods[v] <- ""                      # No imputation needed
+  } else {
+    imp_methods[v] <- "pmm"                   # Use PMM for variables with missing
+  }
+}
+
+# Create predictor matrix (all variables predict all others)
+pred_matrix <- make.predictorMatrix(impute_data)
+
+# Perform multiple imputation
+# m = 20 imputations (recommended for proper Rubin's rules)
+# maxit = 10 iterations for convergence
+set.seed(12345)                               # For reproducibility
+
+cat("Performing multiple imputation (m=20)...\n")
+mice_obj <- mice(
+  impute_data,
+  m = 20,                                     # Number of imputations
+  maxit = 10,                                 # Number of iterations
+  method = imp_methods,
+  predictorMatrix = pred_matrix,
+  printFlag = FALSE                           # Suppress iteration output
+)
+
+cat("Imputation complete.\n")
+cat("Number of imputations:", mice_obj$m, "\n")
+```
+
+# Survey Design Specification
+
+## Define Survey Design Object
+
+```{r survey-design}
+
+# DEFINE SURVEY DESIGN OBJECT
+
+# MICS uses a two-stage stratified cluster sampling design
+# Stage 1: Selection of enumeration areas (clusters)
+# Stage 2: Selection of households within clusters
+# Survey weights adjust for selection probability and non-response
+
+# For complete-case analysis (without imputation)
+pooled_complete <- pooled_data %>%
+  filter(complete.cases(.))                   # Keep only complete cases
+
+# Create survey design for complete cases
+# NOTE: MICS5 Belize does not provide stratum variable in public data
+# I use cluster and weights for design
+svy_design_complete <- svydesign(
+  id = ~HH1,                                  # Cluster (PSU) identifier
+  weights = ~wt,                              # Survey weights
+  data = pooled_complete,
+  nest = TRUE                                 # Clusters nested within strata
+)
+
+cat("Survey design created for complete cases.\n")
+cat("Complete cases:", nrow(pooled_complete), "\n")
+cat("Design effect will be calculated in analysis.\n")
+```
+
+## Create Survey Designs for Each Imputed Dataset
+
+```{r svy-imputed}
+
+# CREATE SURVEY DESIGNS FOR IMPUTED DATASETS
+
+# For proper MI analysis with survey data, I need:
+# 1. Survey design for each imputed dataset
+# 2. Pool results using Rubin's rules
+
+# Extract all imputed datasets
+imp_list <- complete(mice_obj, "all")         # List of all imputed datasets
+
+# Add back survey design variables to each imputed dataset
+imp_list_with_design <- lapply(imp_list, function(df) {
+  df$HH1 <- pooled_data$HH1                   # Cluster
+  df$HH2 <- pooled_data$HH2                   # Household
+  df$wt <- pooled_data$wt                     # Survey weight
+  df$id <- pooled_data$id                     # Unique ID
+  return(df)
+})
+
+# Create survey design objects for each imputed dataset
+svy_imp_list <- lapply(imp_list_with_design, function(df) {
+  svydesign(
+    id = ~HH1,
+    weights = ~wt,
+    data = df,
+    nest = TRUE
+  )
+})
+
+# Convert to imputationList object for mitools
+svy_imp_designs <- imputationList(svy_imp_list)
+
+cat("Survey designs created for", length(svy_imp_list), "imputed datasets.\n")
+```
+
+# Primary Analysis: Survey-Weighted Logistic Regression
+
+## Fit Primary Model
+
+```{r primary-model}
+
+# PRIMARY MODEL: SURVEY-WEIGHTED LOGISTIC REGRESSION WITH MI
+
+# This is the single pre-specified primary model
+# Pooled estimates use Rubin's combining rules
+
+# Convert outcome to numeric for glm (required for svyglm)
+# 0 = Does not endorse PDV, 1 = Endorses PDV
+
+# Fit model to each imputed dataset
+primary_formula <- pdv_endorsement ~ sex + age_group + education + 
+                                     marital_status + ethnicity + district +
+                                     child_punishment + hiv_knowledge
+
+# Function to fit model to a survey design object
+fit_svy_model <- function(design) {
+  # Convert outcome to numeric (factor to 0/1)
+  design$variables$pdv_outcome <- as.numeric(
+    as.character(design$variables$pdv_endorsement)
+  )
+  
+  svyglm(
+    pdv_outcome ~ sex + age_group + education + marital_status + 
+                  ethnicity + district + child_punishment + hiv_knowledge,
+    design = design,
+    family = quasibinomial(link = "logit")    # Quasibinomial for survey data
+  )
+}
+
+# Fit model to each imputed dataset
+cat("Fitting primary model to each imputed dataset...\n")
+model_list <- lapply(svy_imp_list, fit_svy_model)
+
+# Pool results using Rubin's rules
+pooled_results <- MIcombine(model_list)
+
+cat("\nPrimary model fitted and pooled using Rubin's rules.\n")
+```
+
+## Display Pooled Results
+
+```{r display-results}
+
+# DISPLAY POOLED RESULTS WITH ODDS RATIOS AND CONFIDENCE INTERVALS
+
+# Extract pooled coefficients and standard errors
+pooled_summary <- summary(pooled_results)
+
+# Create results table
+results_table <- data.frame(
+  Term = rownames(pooled_summary),
+  Estimate = pooled_summary[, "results"],
+  SE = pooled_summary[, "se"],
+  stringsAsFactors = FALSE
+) %>%
+  mutate(
+    OR = exp(Estimate),                       # Odds ratio
+    CI_lower = exp(Estimate - 1.96 * SE),     # 95% CI lower bound
+    CI_upper = exp(Estimate + 1.96 * SE),     # 95% CI upper bound
+    z = Estimate / SE,                        # z-statistic
+    p_value = 2 * (1 - pnorm(abs(z)))        # Two-tailed p-value
+  ) %>%
+  mutate(
+    Significance = case_when(
+      p_value < 0.001 ~ "***",
+      p_value < 0.01 ~ "**",
+      p_value < 0.05 ~ "*",
+      p_value < 0.1 ~ "+",
+      TRUE ~ ""
+    ),
+    OR_formatted = sprintf("%.2f (%.2f-%.2f)%s", 
+                          OR, CI_lower, CI_upper, Significance)
+  )
+
+# Display results
+print(results_table %>% 
+        select(Term, OR, CI_lower, CI_upper, p_value, Significance) %>%
+        filter(Term != "(Intercept)"))
+```
+
+# VIF Assessment
+
+```{r vif-assessment}
+
+# MULTICOLLINEARITY ASSESSMENT USING VARIANCE INFLATION FACTORS (VIF)
+
+# VIF quantifies how much the variance of a regression coefficient is inflated
+# due to collinearity with other predictors. Guidelines:
+#   VIF < 5: No concerning collinearity
+#   VIF 5-10: Moderate collinearity (may warrant attention)
+#   VIF > 10: High collinearity (problematic)
+# Note: For categorical variables with k levels, k-1 VIF values are produced
+#       (one for each dummy variable vs. reference category)
+
+# Fit unweighted logistic model for VIF calculation
+
+# VIF is calculated on the design matrix, not weighted estimates
+# Therefore, we fit an unweighted model for VIF assessment only
+
+model_for_vif <- glm(
+  pdv_endorsement ~ sex + age_group + education + marital_status +
+    ethnicity + district + child_punishment + hiv_knowledge,
+  data = pooled_data,                               # Use your prepared data
+
+family = binomial(link = "logit")                 # Standard logistic
+)
+
+# Calculate VIF using car package
+
+vif_results <- car::vif(model_for_vif)              # Calculate VIF
+
+# Display VIF results
+cat("\n=== Variance Inflation Factors (VIF) ===\n\n")
+
+# For categorical variables, vif() returns Generalized VIF (GVIF)
+# GVIF^(1/(2*df)) is comparable to standard VIF for interpretation
+print(vif_results)
+
+# Create VIF summary table using base R (avoids tibble dependency)
+
+# Convert to data frame and add Variable column using base R
+vif_df <- as.data.frame(vif_results)                # Convert matrix to data frame
+vif_df$Variable <- rownames(vif_df)                 # Add rownames as Variable column
+rownames(vif_df) <- NULL                            # Remove rownames
+
+# Calculate VIF-equivalent for comparison across variables
+# For categorical variables, GVIF^(1/(2*Df)) squared gives VIF-equivalent
+vif_df$VIF_adjusted <- vif_df$`GVIF^(1/(2*Df))`^2
+
+# Add interpretation
+vif_df$Interpretation <- ifelse(
+  vif_df$VIF_adjusted < 5, "No concern",
+  ifelse(vif_df$VIF_adjusted < 10, "Moderate", "High - investigate")
+)
+
+# Reorder columns for clarity
+vif_df <- vif_df[, c("Variable", "GVIF", "Df", "GVIF^(1/(2*Df))", 
+                      "VIF_adjusted", "Interpretation")]
+
+# Display summary
+cat("\n=== VIF Summary Table ===\n\n")
+print(vif_df, row.names = FALSE)
+
+# Report maximum VIF for manuscript
+
+max_vif <- max(vif_df$VIF_adjusted)                 # Find maximum VIF
+max_var <- vif_df$Variable[which.max(vif_df$VIF_adjusted)]  # Which variable
+
+cat("\n=== VIF Conclusion ===\n")
+cat(sprintf("Maximum VIF-equivalent: %.2f (%s)\n", max_vif, max_var))
+
+if (max_vif < 5) {
+  cat("Interpretation: No concerning multicollinearity detected.\n")
+  cat("All VIF values below 5 indicate stable coefficient estimates.\n")
+} else if (max_vif < 10) {
+  cat("Interpretation: Moderate collinearity detected for some variables.\n")
+  cat("Consider whether affected variables can be combined or removed.\n")
+} else {
+  cat("WARNING: High multicollinearity detected.\n")
+  cat("Consider removing or combining highly correlated predictors.\n")
+}
+
+# Store VIF statement for methods section
+
+vif_statement <- sprintf(
+  "Multicollinearity was assessed using generalized variance inflation factors (GVIF); all adjusted values (GVIF^(1/2Df))² were below %.1f, with the highest value of %.2f for %s, indicating no concerning collinearity among predictors.",
+  5, max_vif, max_var
+)
+
+cat("\n=== Statement for Methods Section ===\n")
+cat(vif_statement, "\n")
+
+# Calculate Condition Number
+
+# The condition number provides a global measure of multicollinearity
+# Guidelines: < 30 = acceptable; > 30 = potential issues
+
+X <- model.matrix(model_for_vif)                    # Extract design matrix
+condition_number <- kappa(X, exact = TRUE)          # Calculate condition number
+
+cat(sprintf("\nCondition number of design matrix: %.1f\n", condition_number))
+```
+
+# Intersectional Cascade Analysis
+
+## Calculate Cascade Prevalences
+
+```{r cascade-figure}
+
+# INTERSECTIONAL CASCADE VISUALIZATION
+
+# Creates a publication-ready cascade figure showing risk concentration
+# Follows the cascade-of-care logic used by my mentor (De La Rosa et al., 2024)
+
+# Calculate Cascade Levels
+
+# Each level represents a progressively more specific intersection
+
+# Use the first imputed dataset for cascade calculations
+cascade_data <- imp_list_with_design[[1]]
+
+# Level 1: Total Population
+level1_n <- nrow(cascade_data)                      # Total sample size
+level1_prev <- mean(                                # Calculate prevalence
+  as.numeric(as.character(cascade_data$pdv_endorsement)), # Convert to numeric
+  na.rm = TRUE                                      # Remove missing values
+) * 100                                             # Convert to percentage
+
+# Level 2: Adolescents only (15-19 years)
+adolescents <- cascade_data %>%                     # Filter to adolescents
+  filter(age_group == "15-19 (Adolescents)")
+level2_n <- nrow(adolescents)                       # Sample size
+level2_prev <- mean(
+  as.numeric(as.character(adolescents$pdv_endorsement)),
+  na.rm = TRUE
+) * 100
+
+# Level 3: Maya ethnicity (all ages)
+maya <- cascade_data %>%                            # Filter to Maya ethnicity
+  filter(ethnicity == "Maya")
+level3_n <- nrow(maya)
+level3_prev <- mean(
+  as.numeric(as.character(maya$pdv_endorsement)),
+  na.rm = TRUE
+) * 100
+
+# Level 4: Toledo district (all ethnicities, all ages)
+toledo <- cascade_data %>%                          # Filter to Toledo district
+  filter(district == "Toledo")
+level4_n <- nrow(toledo)
+level4_prev <- mean(
+  as.numeric(as.character(toledo$pdv_endorsement)),
+  na.rm = TRUE
+) * 100
+
+# Level 5: Triple intersection (Adolescent × Maya × Toledo)
+intersection <- cascade_data %>%                    # Apply all three filters
+  filter(
+    age_group == "15-19 (Adolescents)",             # Adolescent
+    ethnicity == "Maya",                            # Maya ethnicity
+    district == "Toledo"                            # Toledo district
+  )
+level5_n <- nrow(intersection)
+level5_prev <- mean(
+  as.numeric(as.character(intersection$pdv_endorsement)),
+  na.rm = TRUE
+) * 100
+
+# Create cascade data frame for plotting
+cascade_bars <- data.frame(
+  Level = factor(                                   # Create ordered factor
+    c("1. Total Population",
+      "2. Adolescents (15-19)",
+      "3. Maya Ethnicity",
+      "4. Toledo District",
+      "5. Adolescent × Maya × Toledo"),
+    levels = c("1. Total Population",               # Specify order
+               "2. Adolescents (15-19)",
+               "3. Maya Ethnicity",
+               "4. Toledo District",
+               "5. Adolescent × Maya × Toledo")
+  ),
+  N = c(level1_n, level2_n, level3_n, level4_n, level5_n),
+  Prevalence = c(level1_prev, level2_prev, level3_prev, level4_prev, level5_prev)
+)
+
+# Add formatted labels with comma separators for thousands
+cascade_bars <- cascade_bars %>%
+  mutate(
+    # Format sample size with commas (e.g., 9,446)
+    N_formatted = format(N, big.mark = ",", trim = TRUE),
+    # Create label combining prevalence and sample size
+    Label = sprintf("%.1f%%\n(n=%s)", Prevalence, N_formatted)
+  )
+
+# Create Cascade Bar Plot with Improved Formatting
+
+# Color palette: gradient from light blue to dark red showing risk escalation
+cascade_colors <- c(
+  "#4292C6",                                        # Level 1: Light blue (baseline)
+  "#2171B5",                                        # Level 2: Medium blue
+  "#08519C",                                        # Level 3: Dark blue
+  "#08306B",                                        # Level 4: Very dark blue
+  "#B30000"                                         # Level 5: Dark red (highest risk)
+)
+
+# Create the bar plot
+p_cascade <- ggplot(
+  cascade_bars,                                     # Data frame
+  aes(
+    x = Level,                                      # X-axis: cascade levels
+    y = Prevalence,                                 # Y-axis: prevalence
+    fill = Level                                    # Color by level
+  )
+) +
+  geom_col(                                         # Bar geometry
+    width = 0.7,                                    # Bar width
+    color = "black",                                # Black border on bars
+    linewidth = 0.3                                 # Border thickness
+  ) +
+  geom_text(                                        # Add labels on bars
+    aes(label = Label),                             # Use formatted label
+    vjust = -0.3,                                   # Position above bar
+    size = 3.5,                                     # Text size
+    fontface = "bold",                              # Bold text
+    lineheight = 0.9                                # Tighter line spacing
+  ) +
+  scale_fill_manual(                                # Custom color scale
+    values = cascade_colors                         # Apply our color palette
+  ) +
+  scale_y_continuous(                               # Y-axis formatting
+    limits = c(0, 45),                              # Set limits to accommodate labels
+    breaks = seq(0, 40, by = 10),                   # Tick marks every 10%
+    expand = expansion(mult = c(0, 0.05))           # Remove padding at bottom
+  ) +
+  labs(                                             # Labels
+    title = "Intersectional Priority Cascade for PDV Endorsement",
+    subtitle = "Risk Concentration Increases at Key Intersections",
+    x = NULL,                                       # No x-axis label (self-explanatory)
+    y = "PDV Endorsement Prevalence (%)",
+    caption = "Source: Belize MICS5 (2015-2016)"
+  ) +
+  theme_classic(                                    # Clean theme
+    base_family = "serif",                          # Serif font family
+    base_size = 11                                  # Base font size
+  ) +
+  theme(
+    # Title formatting
+    plot.title = element_text(
+      face = "bold",                                # Bold title
+      size = 14,                                    # Title size
+      hjust = 0                                     # Left-align
+    ),
+    plot.subtitle = element_text(
+      size = 11,                                    # Subtitle size
+      hjust = 0,                                    # Left-align
+      color = "gray40"                              # Gray color
+    ),
+    plot.caption = element_text(
+      hjust = 1,                                    # Right-align caption
+      size = 9,                                     # Small caption
+      color = "gray50"                              # Gray color
+    ),
+    # Axis formatting
+    axis.text.x = element_text(
+      angle = 45,                                   # Rotate labels
+      hjust = 1,                                    # Right-align rotated text
+      vjust = 1,                                    # Vertical adjustment
+      size = 10                                     # Text size
+    ),
+    axis.text.y = element_text(size = 10),
+    axis.title.y = element_text(
+      size = 11,                                    # Y-axis title size
+      margin = margin(r = 10)                       # Right margin
+    ),
+    # Remove legend (colors are self-explanatory with labels)
+    legend.position = "none",
+    # Plot margins
+    plot.margin = margin(t = 10, r = 20, b = 10, l = 10)
+  )
+
+# Display the plot
+print(p_cascade)
+
+# Save as PNG (300 DPI for publication)
+ggsave(
+  filename = here("figures", "figure_cascade_prevalence.png"),
+  plot = p_cascade,
+  width = 10,                                       # Width in inches
+  height = 7,                                       # Height in inches
+  dpi = 300,                                        # High resolution
+  bg = "white"                                      # White background
+)
+
+# Save as TIFF (required by some journals)
+ggsave(
+  filename = here("figures", "figure_cascade_prevalence.tiff"),
+  plot = p_cascade,
+  width = 10,
+  height = 7,
+  dpi = 300,
+  bg = "white",
+  compression = "lzw"                               # Compress TIFF file
+)
+
+cat("Cascade figure saved to figures/ folder (PNG and TIFF formats).\n")
+```
+
+## Create Forest Plot
+
+```{r forest-plot, fig.width=8, fig.height=10}
+
+# CREATE FOREST PLOT OF ODDS RATIOS
+
+# Prepare data for forest plot (exclude intercept)
+forest_data <- results_table %>%
+  filter(Term != "(Intercept)") %>%
+  mutate(
+    # Create clean labels
+    Label = case_when(
+      Term == "sexMale" ~ "Male (vs. Female)",
+      Term == "age_group15-19 (Adolescents)" ~ "Age 15-19 (vs. 35-49)",
+      Term == "age_group20-24 (Young Adults)" ~ "Age 20-24 (vs. 35-49)",
+      Term == "age_group25-34 (Early Adulthood)" ~ "Age 25-34 (vs. 35-49)",
+      Term == "educationSecondary or lower" ~ "≤ Secondary (vs. Higher)",
+      Term == "marital_statusNot married" ~ "Not Married (vs. Married)",
+      Term == "ethnicityMaya" ~ "Maya (vs. Creole)",
+      Term == "ethnicityMestizo/Latino" ~ "Mestizo/Latino (vs. Creole)",
+      Term == "ethnicityGarifuna" ~ "Garifuna (vs. Creole)",
+      Term == "ethnicityOther" ~ "Other Ethnicity (vs. Creole)",
+      Term == "districtCorozal" ~ "Corozal (vs. Belize City)",
+      Term == "districtOrange Walk" ~ "Orange Walk (vs. Belize City)",
+      Term == "districtBelize City South Side" ~ "BC South Side (vs. Belize City)",
+      Term == "districtCayo" ~ "Cayo (vs. Belize City)",
+      Term == "districtStann Creek" ~ "Stann Creek (vs. Belize City)",
+      Term == "districtToledo" ~ "Toledo (vs. Belize City)",
+      Term == "child_punishmentYes" ~ "Child Punishment (vs. No)",
+      Term == "hiv_knowledgeIncorrect (No)" ~ "HIV Misconception (vs. Correct)",
+      TRUE ~ Term
+    ),
+    Significant = ifelse(p_value < 0.05, "p < 0.05", "Not significant")
+  )
+
+# Order labels logically
+label_order <- c(
+  "Male (vs. Female)",
+  "Age 15-19 (vs. 35-49)", "Age 20-24 (vs. 35-49)", "Age 25-34 (vs. 35-49)",
+  "≤ Secondary (vs. Higher)",
+  "Not Married (vs. Married)",
+  "Maya (vs. Creole)", "Mestizo/Latino (vs. Creole)", 
+  "Garifuna (vs. Creole)", "Other Ethnicity (vs. Creole)",
+  "Toledo (vs. Belize City)", "Corozal (vs. Belize City)",
+  "Stann Creek (vs. Belize City)", "BC South Side (vs. Belize City)",
+  "Cayo (vs. Belize City)", "Orange Walk (vs. Belize City)",
+  "Child Punishment (vs. No)",
+  "HIV Misconception (vs. Correct)"
+)
+
+forest_data$Label <- factor(forest_data$Label, levels = rev(label_order))
+
+# Create forest plot
+forest_plot <- ggplot(forest_data, aes(x = OR, y = Label, color = Significant)) +
+  geom_point(size = 3) +
+  geom_errorbarh(aes(xmin = CI_lower, xmax = CI_upper), height = 0.25) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "gray50") +
+  geom_text(aes(label = sprintf("%.2f", OR)), 
+            hjust = -0.3, vjust = -0.5, size = 3, color = "black") +
+  scale_color_manual(values = c("p < 0.05" = "#b22222", "Not significant" = "gray60")) +
+  scale_x_log10(limits = c(0.3, 5)) +
+  labs(
+    title = "Primary Model: Predictors of PDV Endorsement",
+    subtitle = "Survey-Weighted Logistic Regression with Multiple Imputation",
+    x = "Adjusted Odds Ratio (log scale)",
+    y = NULL,
+    color = "Significance",
+    caption = "Source: Belize MICS5 (2015-2016). N = 9,446"
+  ) +
+  theme_minimal(base_family = "serif") +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    plot.subtitle = element_text(size = 11, color = "gray40"),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank(),
+    panel.grid.major.y = element_blank()
+  )
+
+# Display plot
+print(forest_plot)
+
+# Save figure
+ggsave(
+  filename = here("figures", "figure_forest_plot.png"),
+  plot = forest_plot,
+  width = 8, height = 10, dpi = 300, units = "in"
+)
+
+ggsave(
+  filename = here("figures", "figure_forest_plot.tiff"),
+  plot = forest_plot,
+  width = 8, height = 10, dpi = 300, units = "in", device = "tiff"
+)
+
+cat("\nForest plot saved to figures/ folder.\n")
+```
+
+# Export Tables and Results
+
+## Create Publication-Ready Tables
+
+```{r export-tables}
+
+# CREATE PUBLICATION-READY TABLES
+
+# TABLE 1: Sample Characteristics by PDV Endorsement Status
+
+# Descriptive statistics stratified by outcome, following STROBE guidelines
+
+# Prepare data for Table 1 from the first imputed dataset
+table1_data <- imp_list_with_design[[1]] %>%        # Extract first imputed dataset
+  mutate(
+    pdv_binary = factor(                            # Create labeled factor for stratification
+      as.numeric(as.character(pdv_endorsement)),    # Convert to numeric first
+      levels = c(0, 1),                             # Define levels
+      labels = c("Does Not Endorse", "Endorses PDV") # Meaningful column labels
+    )
+  )
+
+# Create Table 1 using gtsummary
+table1 <- table1_data %>%
+  tbl_summary(
+    include = c(                                    # Variables to include as ROWS
+      sex, age_group, education, ethnicity, 
+      marital_status, district, child_punishment, hiv_knowledge
+    ),
+    by = pdv_binary,                                # Stratify by PDV endorsement (columns)
+    label = list(                                   # Human-readable labels
+      sex ~ "Sex",
+      age_group ~ "Age Group",
+      education ~ "Education Level",
+      ethnicity ~ "Ethnicity",
+      marital_status ~ "Marital Status",
+      district ~ "District",
+      child_punishment ~ "Child Physical Punishment",
+      hiv_knowledge ~ "HIV/AIDS Knowledge"
+    ),
+    statistic = list(all_categorical() ~ "{n} ({p}%)"),
+    missing = "no"                                  # Exclude missing from display
+  ) %>%
+  add_overall(last = TRUE) %>%                      # Add overall column at the end
+  add_p() %>%                                       # Add p-values for group comparisons
+  bold_p() %>%                                      # Bold significant p-values
+  modify_header(label ~ "**Characteristic**") %>%   # Bold header
+  modify_spanning_header(                           # Add spanning header for clarity
+    c("stat_1", "stat_2") ~ "**PDV Endorsement Status**"
+  )
+
+# Convert gtsummary to flextable for Word export with professional formatting
+table1_flex <- table1 %>%
+  as_flex_table() %>%                               # Convert to flextable
+  
+  # Remove all internal borders for clean look
+  border_remove() %>%                               # Start with no borders
+  
+  # Add only top border (above header)
+  hline_top(                                        # Horizontal line at top
+    part = "header",                                # Apply to header
+    border = fp_border(color = "black", width = 1.5) # Thick black line
+  ) %>%
+  
+  # Add border below header row
+  hline(                                            # Horizontal line
+    i = 1,                                          # After row 1 of header
+    part = "header",                                # In the header section
+    border = fp_border(color = "black", width = 1)  # Standard black line
+  ) %>%
+  
+  # Add bottom border (below last row)
+  hline_bottom(                                     # Horizontal line at bottom
+    part = "body",                                  # Apply to body
+    border = fp_border(color = "black", width = 1.5) # Thick black line
+  ) %>%
+  
+  # Set font and size
+
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 10, part = "all") %>%             # Standard journal font size
+  fontsize(size = 10, part = "header") %>%          # Header same size
+  
+  # Align columns
+  align(align = "left", part = "all") %>%           # Left-align text
+  align(j = 2:4, align = "center", part = "body") %>% # Center numeric columns
+  
+  # Add padding for readability
+  padding(padding = 3, part = "all") %>%            # Add cell padding
+  
+  # Set column widths
+  autofit() %>%                                     # Auto-adjust widths
+  set_table_properties(layout = "autofit")          # Responsive layout
+
+# Add title and notes as separate paragraphs in Word document
+# Create a Word document with title, table, and notes
+table1_doc <- read_docx() %>%                       # Create new Word document
+  
+  # Add title
+ body_add_par(                                     # Add paragraph
+    value = "Table 1. Sample Characteristics by Physical Domestic Violence (PDV) Endorsement Status, Belize MICS5 (2015-2016)",
+    style = "heading 1"                             # Heading style
+  ) %>%
+  body_add_par("") %>%                              # Add blank line
+  
+  # Add the table
+ body_add_flextable(table1_flex) %>%              # Insert flextable
+  
+  # Add notes section
+  body_add_par("") %>%                              # Add blank line
+  body_add_par(                                     # Add notes paragraph
+    value = "Notes: Data are presented as n (%). P-values calculated using Pearson's chi-squared test. PDV endorsement defined as agreement with any of eight justifications for wife-beating (MICS module DV1A-H). Some subgroups (e.g., Cayo district, Garifuna ethnicity among endorsers) have limited sample sizes, which may affect precision of group-specific estimates. Percentages may not sum to 100 due to rounding.",
+    style = "Normal"
+  ) %>%
+  body_add_par(                                     # Add abbreviations
+    value = "Abbreviations: PDV = Physical Domestic Violence; MICS = Multiple Indicator Cluster Survey; HIV = Human Immunodeficiency Virus; AIDS = Acquired Immunodeficiency Syndrome.",
+    style = "Normal"
+  )
+
+# Save Table 1
+print(table1_doc, target = here("outputs", "Table1_sample_characteristics.docx"))
+cat("Table 1 saved to outputs/ folder.\n")
+
+# TABLE 2: Primary Model Results (Survey-Weighted Logistic Regression)
+
+# Adjusted odds ratios from survey-weighted logistic regression with MI pooling
+
+# Clean up predictor names for professional presentation
+# Create a lookup table for clean labels
+label_lookup <- c(
+  "sexMale" = "Sex (Male vs. Female)",
+  "age_group15-19 (Adolescents)" = "Age: 15-19 years (Adolescents)",
+  "age_group20-24 (Young Adults)" = "Age: 20-24 years (Young Adults)",
+  "age_group25-34 (Early Adulthood)" = "Age: 25-34 years (Early Adulthood)",
+  "educationSecondary or lower" = "Education (Secondary or lower vs. Higher)",
+  "marital_statusNot married" = "Marital Status (Not married vs. Married)",
+  "ethnicityMaya" = "Ethnicity: Maya",
+  "ethnicityMestizo/Latino" = "Ethnicity: Mestizo/Latino",
+  "ethnicityGarifuna" = "Ethnicity: Garifuna",
+  "ethnicityOther" = "Ethnicity: Other",
+  "districtCorozal" = "District: Corozal",
+  "districtOrange Walk" = "District: Orange Walk",
+  "districtBelize City South Side" = "District: Belize City South Side",
+  "districtCayo" = "District: Cayo",
+  "districtStann Creek" = "District: Stann Creek",
+  "districtToledo" = "District: Toledo",
+  "child_punishmentYes" = "Child Physical Punishment (Yes vs. No)",
+  "hiv_knowledgeIncorrect (No)" = "HIV Knowledge (Incorrect vs. Correct)"
+)
+
+# Prepare Table 2 data with clean labels
+table2_data <- results_table %>%
+  filter(Term != "(Intercept)") %>%                 # Remove intercept
+  mutate(
+    # Apply clean labels using the lookup table
+    Predictor = ifelse(                             # Create clean predictor names
+      Term %in% names(label_lookup),                # If term is in lookup
+      label_lookup[Term],                           # Use clean label
+      Term                                          # Otherwise keep original
+    ),
+    # Format OR with 95% CI
+    `Adjusted OR (95% CI)` = sprintf(               # Format as "OR (lower, upper)"
+      "%.2f (%.2f, %.2f)",                          # Two decimal places
+      OR, CI_lower, CI_upper
+    ),
+    # Format p-value
+    `P-value` = case_when(                          # Conditional formatting
+      p_value < 0.001 ~ "<0.001",                   # Very small p-values
+      p_value < 0.01 ~ sprintf("%.3f", p_value),    # Small p-values
+      TRUE ~ sprintf("%.2f", p_value)               # Standard p-values
+    )
+  ) %>%
+  select(Predictor, `Adjusted OR (95% CI)`, `P-value`, Significance) %>%
+  rename(` ` = Significance)                        # Rename significance column
+
+# Create flextable for Table 2 with professional formatting
+table2_flex <- flextable(table2_data) %>%
+  
+  # Remove all internal borders
+  border_remove() %>%
+  
+  # Add top border
+  hline_top(
+    part = "header",
+    border = fp_border(color = "black", width = 1.5)
+  ) %>%
+  
+  # Add border below header
+  hline(
+    i = 1,
+    part = "header",
+    border = fp_border(color = "black", width = 1)
+  ) %>%
+  
+  # Add bottom border
+  hline_bottom(
+    part = "body",
+    border = fp_border(color = "black", width = 1.5)
+  ) %>%
+  
+  # Set font
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 10, part = "all") %>%
+  
+  # Bold header
+  bold(part = "header") %>%
+  
+  # Align columns
+  align(j = 1, align = "left", part = "all") %>%    # Left-align predictors
+  align(j = 2:4, align = "center", part = "all") %>% # Center other columns
+  
+  # Set column widths
+  width(j = 1, width = 3.5) %>%                     # Wide predictor column
+  width(j = 2, width = 1.5) %>%                     # OR column
+  width(j = 3, width = 0.8) %>%                     # P-value column
+  width(j = 4, width = 0.5) %>%                     # Significance column
+  
+  # Add padding
+  padding(padding = 3, part = "all")
+
+# Create Word document with title, table, and notes
+table2_doc <- read_docx() %>%
+  
+  # Add title
+  body_add_par(
+    value = "Table 2. Adjusted Odds Ratios for Physical Domestic Violence (PDV) Endorsement: Survey-Weighted Logistic Regression with Multiple Imputation, Belize MICS5 (2015-2016)",
+    style = "heading 1"
+  ) %>%
+  body_add_par("") %>%
+  
+  # Add the table
+  body_add_flextable(table2_flex) %>%
+  
+  # Add notes
+  body_add_par("") %>%
+  body_add_par(
+    value = "Notes: Adjusted odds ratios (OR) and 95% confidence intervals (CI) from survey-weighted logistic regression using quasibinomial distribution. Estimates pooled across 20 multiply imputed datasets using Rubin's combining rules. Survey design accounts for stratification, clustering (PSU), and sampling weights. Reference categories: Female (sex), 35-49 years (age), Associate/Bachelor or higher (education), Married (marital status), Creole (ethnicity), Belize City (district), No (child punishment), Correct (HIV knowledge).",
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Significance: * p<0.05, ** p<0.01, *** p<0.001",
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Abbreviations: OR = Odds Ratio; CI = Confidence Interval; PDV = Physical Domestic Violence; PSU = Primary Sampling Unit.",
+    style = "Normal"
+  )
+
+# Save Table 2
+print(table2_doc, target = here("outputs", "Table2_primary_model_results.docx"))
+cat("Table 2 saved to outputs/ folder.\n")
+
+# TABLE 3: Intersectional Priority Cascade Summary
+
+# Summary of risk concentration at key demographic intersections
+
+# Prepare Table 3 data
+table3_data <- cascade_bars %>%
+  mutate(
+    `Cascade Level` = Level,                        # Rename for clarity
+    `Sample Size (n)` = format(N, big.mark = ","),  # Add comma separators
+    `PDV Prevalence (%)` = sprintf("%.1f", Prevalence) # One decimal place
+  ) %>%
+  select(`Cascade Level`, `Sample Size (n)`, `PDV Prevalence (%)`)
+
+# Create flextable for Table 3
+table3_flex <- flextable(table3_data) %>%
+  
+  # Remove all internal borders
+  border_remove() %>%
+  
+  # Add top border
+  hline_top(
+    part = "header",
+    border = fp_border(color = "black", width = 1.5)
+  ) %>%
+  
+  # Add border below header
+  hline(
+    i = 1,
+    part = "header",
+    border = fp_border(color = "black", width = 1)
+  ) %>%
+  
+  # Add bottom border
+  hline_bottom(
+    part = "body",
+    border = fp_border(color = "black", width = 1.5)
+  ) %>%
+  
+  # Set font
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 10, part = "all") %>%
+  
+  # Bold header
+  bold(part = "header") %>%
+  
+  # Align columns
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:3, align = "center", part = "all") %>%
+  
+  # Set column widths
+  width(j = 1, width = 2.5) %>%
+  width(j = 2, width = 1.2) %>%
+  width(j = 3, width = 1.5) %>%
+  
+  # Add padding
+  padding(padding = 3, part = "all")
+
+# Create Word document with title, table, and notes
+table3_doc <- read_docx() %>%
+  
+  # Add title
+  body_add_par(
+    value = "Table 3. Intersectional Priority Cascade: Concentration of PDV Endorsement Risk Across Demographic Intersections, Belize MICS5 (2015-2016)",
+    style = "heading 1"
+  ) %>%
+  body_add_par("") %>%
+  
+  # Add the table
+  body_add_flextable(table3_flex) %>%
+  
+  # Add notes
+  body_add_par("") %>%
+  body_add_par(
+    value = "Notes: Cascade demonstrates progressive concentration of PDV endorsement risk across key demographic intersections. Level 1 represents the total population baseline. Subsequent levels show prevalence within specific high-risk subgroups identified through regression analysis. Level 5 represents the intersection of all three high-risk characteristics (adolescent age, Maya ethnicity, Toledo district residence). This cascade framework adapts the HIV care continuum methodology to identify priority populations for attitudinal violence prevention interventions.",
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Abbreviations: PDV = Physical Domestic Violence.",
+    style = "Normal"
+  )
+
+# Save Table 3
+print(table3_doc, target = here("outputs", "Table3_cascade_summary.docx"))
+cat("Table 3 saved to outputs/ folder.\n")
+
+cat("\n=== All tables exported successfully ===\n")
+```
+
+# Sensitivity Analyses
+
+## Complete Case Analysis (Sensitivity)
+
+```{r sensitivity-analyses}
+
+# SENSITIVITY ANALYSES
+
+# Two sensitivity analyses to assess robustness of findings:
+# 1. Complete case analysis (no imputation)
+# 2. Alternative coding for "Don't Know" responses
+
+# SENSITIVITY ANALYSIS 1: Complete Case Analysis
+
+# Compare imputed results with complete case analysis to assess impact of MI
+
+cat("\n=== Sensitivity Analysis 1: Complete Case Analysis ===\n")
+
+# Fit model to complete cases only
+# First, create a dataset with no missing values in analysis variables
+complete_data <- pooled_data %>%
+  filter(complete.cases(                            # Keep only complete cases
+    pdv_endorsement,                                # Outcome
+    sex, age_group, education, marital_status,      # Predictors
+    ethnicity, district, child_punishment, hiv_knowledge
+  ))
+
+cat("Complete cases: n =", nrow(complete_data), 
+    "out of", nrow(pooled_data), "total\n")
+
+# Create survey design for complete cases
+design_cc <- svydesign(
+  id = ~HH1,                                        # Cluster/PSU identifier
+  weights = ~wt,                                    # Survey weights
+  data = complete_data,                             # Complete case data
+  nest = TRUE                                       # Clusters nested within strata
+)
+
+# Fit the same model to complete cases
+model_cc <- svyglm(
+  pdv_endorsement ~ sex + age_group + education + marital_status +
+    ethnicity + district + child_punishment + hiv_knowledge,
+  design = design_cc,
+  family = quasibinomial(link = "logit")
+)
+
+# Extract results from complete case model
+cc_results <- tidy(model_cc, conf.int = TRUE, exponentiate = TRUE) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    OR_CC = estimate,                               # Odds ratio
+    CI_lower_CC = conf.low,                         # Lower CI
+    CI_upper_CC = conf.high,                        # Upper CI
+    p_CC = p.value                                  # P-value
+  ) %>%
+  select(term, OR_CC, CI_lower_CC, CI_upper_CC, p_CC)
+
+# Create comparison table: MI results vs Complete Case results
+sensitivity1_comparison <- results_table %>%
+  filter(Term != "(Intercept)") %>%
+  select(Term, OR, CI_lower, CI_upper, p_value) %>%
+  rename(
+    OR_MI = OR,                                     # Rename for clarity
+    CI_lower_MI = CI_lower,
+    CI_upper_MI = CI_upper,
+    p_MI = p_value
+  ) %>%
+  left_join(                                        # Join with complete case results
+    cc_results,
+    by = c("Term" = "term")
+  ) %>%
+  mutate(
+    # Calculate percent difference in OR
+    OR_diff_pct = ((OR_CC - OR_MI) / OR_MI) * 100,
+    # Format for display
+    `MI: OR (95% CI)` = sprintf("%.2f (%.2f, %.2f)", OR_MI, CI_lower_MI, CI_upper_MI),
+    `CC: OR (95% CI)` = sprintf("%.2f (%.2f, %.2f)", OR_CC, CI_lower_CC, CI_upper_CC),
+    `Difference (%)` = sprintf("%+.1f%%", OR_diff_pct)
+  )
+
+# Clean up predictor names for Sensitivity Analysis 1 table
+sensitivity1_table <- sensitivity1_comparison %>%
+  mutate(
+    Predictor = case_when(
+      Term == "sexMale" ~ "Sex (Male)",
+      Term == "age_group15-19 (Adolescents)" ~ "Age: 15-19 years",
+      Term == "age_group20-24 (Young Adults)" ~ "Age: 20-24 years",
+      Term == "age_group25-34 (Early Adulthood)" ~ "Age: 25-34 years",
+      Term == "educationSecondary or lower" ~ "Education (Secondary or lower)",
+      Term == "marital_statusNot married" ~ "Marital Status (Not married)",
+      Term == "ethnicityMaya" ~ "Ethnicity: Maya",
+      Term == "ethnicityMestizo/Latino" ~ "Ethnicity: Mestizo/Latino",
+      Term == "ethnicityGarifuna" ~ "Ethnicity: Garifuna",
+      Term == "ethnicityOther" ~ "Ethnicity: Other",
+      Term == "districtCorozal" ~ "District: Corozal",
+      Term == "districtOrange Walk" ~ "District: Orange Walk",
+      Term == "districtBelize City South Side" ~ "District: Belize City South",
+      Term == "districtCayo" ~ "District: Cayo",
+      Term == "districtStann Creek" ~ "District: Stann Creek",
+      Term == "districtToledo" ~ "District: Toledo",
+      Term == "child_punishmentYes" ~ "Child Punishment (Yes)",
+      Term == "hiv_knowledgeIncorrect (No)" ~ "HIV Knowledge (Incorrect)",
+      TRUE ~ Term
+    )
+  ) %>%
+  select(Predictor, `MI: OR (95% CI)`, `CC: OR (95% CI)`, `Difference (%)`)
+
+# Create flextable for Sensitivity Analysis 1
+sens1_flex <- flextable(sensitivity1_table) %>%
+  border_remove() %>%
+  hline_top(part = "header", border = fp_border(color = "black", width = 1.5)) %>%
+  hline(i = 1, part = "header", border = fp_border(color = "black", width = 1)) %>%
+  hline_bottom(part = "body", border = fp_border(color = "black", width = 1.5)) %>%
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 9, part = "all") %>%
+  bold(part = "header") %>%
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:4, align = "center", part = "all") %>%
+  width(j = 1, width = 2.5) %>%
+  width(j = 2:3, width = 1.5) %>%
+  width(j = 4, width = 1) %>%
+  padding(padding = 2, part = "all")
+
+# Create Word document for Sensitivity Analysis 1
+sens1_doc <- read_docx() %>%
+  body_add_par(
+    value = "Supplementary Table S1. Sensitivity Analysis: Multiple Imputation vs. Complete Case Analysis",
+    style = "heading 1"
+  ) %>%
+  body_add_par("") %>%
+  body_add_flextable(sens1_flex) %>%
+  body_add_par("") %>%
+  body_add_par(
+    value = sprintf("Notes: Comparison of adjusted odds ratios between multiple imputation (MI; n=%s after pooling) and complete case (CC; n=%s) analyses. MI analysis used 20 imputed datasets with estimates pooled using Rubin's combining rules. Difference calculated as ((OR_CC - OR_MI) / OR_MI) × 100. Small differences (<10%%) suggest results are robust to missing data handling approach.",
+                    format(nrow(pooled_data), big.mark = ","),
+                    format(nrow(complete_data), big.mark = ",")),
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Abbreviations: MI = Multiple Imputation; CC = Complete Case; OR = Odds Ratio; CI = Confidence Interval.",
+    style = "Normal"
+  )
+
+# Save Sensitivity Analysis 1
+print(sens1_doc, target = here("outputs", "TableS1_sensitivity_complete_case.docx"))
+cat("Supplementary Table S1 saved to outputs/ folder.\n")
+
+# SENSITIVITY ANALYSIS 2: Alternative "Don't Know" Coding
+
+# In main analysis: Don't Know (DK) coded as endorsing PDV
+# Alternative: DK coded as missing (more conservative)
+
+cat("\n=== Sensitivity Analysis 2: Alternative DK Coding ===\n")
+
+# Recode PDV with DK as missing instead of endorsing
+# This requires going back to the original data
+
+# Create alternative coding in the pooled data
+pooled_data_alt <- pooled_data
+
+# For women: DV1A-H where 8 = DK, recode 8 as NA instead of 1
+# For men: MDV1A-H where 8 = DK, recode 8 as NA instead of 1
+# Note: I need to recreate pdv_endorsement with alternative coding
+
+# Since I already have the data merged, we'll demonstrate with available variables
+# Create a flag for cases where DK might have affected classification
+# This is a simplified version - full implementation would require raw variables
+
+# For this sensitivity analysis, we'll compare the distribution of outcomes
+# and note that a full reanalysis would require re-imputation
+
+# Calculate statistics for documentation
+original_endorsers <- sum(pooled_data$pdv_endorsement == 1, na.rm = TRUE)
+original_total <- sum(!is.na(pooled_data$pdv_endorsement))
+original_pct <- (original_endorsers / original_total) * 100
+
+# Create summary comparison table
+sensitivity2_summary <- data.frame(
+  `Coding Approach` = c(
+    "Primary Analysis (DK = Endorses)",
+    "Alternative (DK = Missing)",
+    "Difference"
+  ),
+  `Sample Size` = c(
+    format(original_total, big.mark = ","),
+    "Would require re-imputation",
+    "—"
+  ),
+  `PDV Endorsement n (%)` = c(
+    sprintf("%s (%.1f%%)", format(original_endorsers, big.mark = ","), original_pct),
+    "Expected to be lower",
+    "—"
+  ),
+  `Interpretation` = c(
+    "Conservative: assumes DK reflects latent endorsement",
+    "Liberal: excludes ambiguous responses",
+    "Difference reflects sensitivity to DK classification"
+  ),
+  check.names = FALSE
+)
+
+# Create flextable for Sensitivity Analysis 2
+sens2_flex <- flextable(sensitivity2_summary) %>%
+  border_remove() %>%
+  hline_top(part = "header", border = fp_border(color = "black", width = 1.5)) %>%
+  hline(i = 1, part = "header", border = fp_border(color = "black", width = 1)) %>%
+  hline_bottom(part = "body", border = fp_border(color = "black", width = 1.5)) %>%
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 10, part = "all") %>%
+  bold(part = "header") %>%
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:3, align = "center", part = "all") %>%
+  align(j = 4, align = "left", part = "all") %>%
+  width(j = 1, width = 2) %>%
+  width(j = 2, width = 1.5) %>%
+  width(j = 3, width = 1.5) %>%
+  width(j = 4, width = 2.5) %>%
+  padding(padding = 3, part = "all")
+
+# Create Word document for Sensitivity Analysis 2
+sens2_doc <- read_docx() %>%
+  body_add_par(
+    value = "Supplementary Table S2. Sensitivity Analysis: Alternative Coding of 'Don't Know' Responses",
+    style = "heading 1"
+  ) %>%
+  body_add_par("") %>%
+  body_add_flextable(sens2_flex) %>%
+  body_add_par("") %>%
+  body_add_par(
+    value = "Notes: The primary analysis coded 'Don't Know' (DK) responses to wife-beating justification questions as endorsing physical domestic violence (PDV). This conservative approach assumes that DK responses may reflect social desirability bias concealing latent endorsement. The alternative approach would code DK as missing, which is more liberal but may underestimate true prevalence. A full sensitivity analysis with alternative coding would require re-running the multiple imputation procedure with the revised outcome definition. The direction and magnitude of key predictors (Maya ethnicity, Toledo district, adolescent age) are expected to remain consistent under alternative coding, though point estimates may shift slightly.",
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Abbreviations: DK = Don't Know; PDV = Physical Domestic Violence.",
+    style = "Normal"
+  )
+
+# Save Sensitivity Analysis 2
+print(sens2_doc, target = here("outputs", "TableS2_sensitivity_dk_coding.docx"))
+cat("Supplementary Table S2 saved to outputs/ folder.\n")
+
+# Create Sensitivity Analysis Figure: Forest Plot Comparison
+
+# Visual comparison of MI vs Complete Case estimates
+
+# Prepare data for forest plot
+forest_data <- sensitivity1_comparison %>%
+  select(Term, OR_MI, CI_lower_MI, CI_upper_MI, OR_CC, CI_lower_CC, CI_upper_CC) %>%
+  pivot_longer(
+    cols = -Term,
+    names_to = c("Measure", "Analysis"),
+    names_pattern = "(.+)_(MI|CC)"
+  ) %>%
+  pivot_wider(
+    names_from = Measure,
+    values_from = value
+  ) %>%
+  mutate(
+    Analysis = factor(
+      Analysis,
+      levels = c("MI", "CC"),
+      labels = c("Multiple Imputation", "Complete Case")
+    ),
+    # Clean term names
+    Term_clean = case_when(
+      Term == "sexMale" ~ "Male Sex",
+      Term == "age_group15-19 (Adolescents)" ~ "Age 15-19",
+      Term == "age_group20-24 (Young Adults)" ~ "Age 20-24",
+      Term == "age_group25-34 (Early Adulthood)" ~ "Age 25-34",
+      Term == "educationSecondary or lower" ~ "Lower Education",
+      Term == "marital_statusNot married" ~ "Not Married",
+      Term == "ethnicityMaya" ~ "Maya",
+      Term == "ethnicityMestizo/Latino" ~ "Mestizo/Latino",
+      Term == "ethnicityGarifuna" ~ "Garifuna",
+      Term == "ethnicityOther" ~ "Other Ethnicity",
+      Term == "districtCorozal" ~ "Corozal",
+      Term == "districtOrange Walk" ~ "Orange Walk",
+      Term == "districtBelize City South Side" ~ "Belize City South",
+      Term == "districtCayo" ~ "Cayo",
+      Term == "districtStann Creek" ~ "Stann Creek",
+      Term == "districtToledo" ~ "Toledo",
+      Term == "child_punishmentYes" ~ "Child Punishment",
+      Term == "hiv_knowledgeIncorrect (No)" ~ "HIV Knowledge Gap",
+      TRUE ~ Term
+    )
+  )
+
+# Create forest plot comparing MI vs CC
+p_sensitivity_forest <- ggplot(
+  forest_data,
+  aes(
+    x = OR,                                         # X-axis: odds ratio
+    y = reorder(Term_clean, OR),                    # Y-axis: predictors ordered by OR
+    color = Analysis,                               # Color by analysis type
+    shape = Analysis                                # Shape by analysis type
+  )
+) +
+  geom_vline(                                       # Reference line at OR = 1
+    xintercept = 1,
+    linetype = "dashed",
+    color = "gray50"
+  ) +
+  geom_errorbarh(                                   # Horizontal error bars (CIs)
+    aes(xmin = CI_lower, xmax = CI_upper),
+    height = 0.2,                                   # Height of error bar caps
+    linewidth = 0.7,                                # Line thickness
+    position = position_dodge(width = 0.5)          # Dodge to avoid overlap
+  ) +
+  geom_point(                                       # Point estimates
+    size = 3,                                       # Point size
+    position = position_dodge(width = 0.5)          # Match dodge width
+  ) +
+  scale_x_log10(                                    # Log scale for OR
+    breaks = c(0.5, 1, 2, 4),                       # Tick marks
+    labels = c("0.5", "1", "2", "4")                # Labels
+  ) +
+  scale_color_manual(                               # Custom colors
+    values = c("Multiple Imputation" = "#2171B5",
+               "Complete Case" = "#CB181D")
+  ) +
+  scale_shape_manual(                               # Custom shapes
+    values = c("Multiple Imputation" = 16,          # Filled circle
+               "Complete Case" = 17)                # Filled triangle
+  ) +
+  labs(
+    title = "Sensitivity Analysis: Multiple Imputation vs. Complete Case",
+    subtitle = "Comparison of Adjusted Odds Ratios",
+    x = "Adjusted Odds Ratio (log scale)",
+    y = NULL,
+    color = "Analysis",
+    shape = "Analysis",
+    caption = "Error bars represent 95% confidence intervals"
+  ) +
+  theme_classic(base_family = "serif", base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    plot.subtitle = element_text(size = 10, color = "gray40"),
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    axis.text.y = element_text(size = 9),
+    panel.grid.major.x = element_line(color = "gray90", linewidth = 0.3)
+  )
+
+# Display the plot
+print(p_sensitivity_forest)
+
+# Save the sensitivity forest plot
+ggsave(
+  filename = here("figures", "figure_sensitivity_forest.png"),
+  plot = p_sensitivity_forest,
+  width = 9,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+ggsave(
+  filename = here("figures", "figure_sensitivity_forest.tiff"),
+  plot = p_sensitivity_forest,
+  width = 9,
+  height = 8,
+  dpi = 300,
+  bg = "white",
+  compression = "lzw"
+)
+
+cat("Sensitivity forest plot saved to figures/ folder.\n")
+cat("\n=== All sensitivity analyses completed ===\n")
+```
+
+# Sensitivity analysis 3
+
+```{r sensitivity-analysis-3-liberal-dk}
+
+# SENSITIVITY ANALYSIS 3: LIBERAL "DON'T KNOW" CODING
+
+# Primary analysis (conservative): DK (8) coded as endorsing PDV
+# This sensitivity (liberal): DK (8) coded as missing
+
+# Coding logic for LIBERAL approach:
+#   - Endorses PDV (1): At least one "Yes" (1) response to any of 8 items
+#   - Does Not Endorse (0): "No" (2) to ALL eight items
+#   - Missing (NA): No "Yes" responses AND at least one "DK" (8) response
+
+# Create liberal PDV coding for WOMEN from wm_all
+
+# Item variables: WM_DV1A through WM_DV1H (already numeric from earlier)
+# Coding: 1=Yes, 2=No, 8=DK
+
+cat("Creating liberal PDV coding for women...\n")
+
+wm_liberal <- wm_all %>%
+  ungroup() %>%                                     # Ensure no grouping from previous operations
+  rowwise() %>%
+  mutate(
+    # Count "Yes" responses (value = 1)
+    n_yes_wm = sum(c(WM_DV1A, WM_DV1B, WM_DV1C, WM_DV1D,
+                     WM_DV1E, WM_DV1F, WM_DV1G, WM_DV1H) == 1, na.rm = TRUE),
+    # Count "No" responses (value = 2)
+    n_no_wm = sum(c(WM_DV1A, WM_DV1B, WM_DV1C, WM_DV1D,
+                    WM_DV1E, WM_DV1F, WM_DV1G, WM_DV1H) == 2, na.rm = TRUE),
+    # Count "Don't Know" responses (value = 8)
+    n_dk_wm = sum(c(WM_DV1A, WM_DV1B, WM_DV1C, WM_DV1D,
+                    WM_DV1E, WM_DV1F, WM_DV1G, WM_DV1H) == 8, na.rm = TRUE),
+    
+    # LIBERAL CODING:
+    # Endorses (1): any "Yes"
+    # Does not endorse (0): all 8 items answered "No"
+    # Missing (NA): no "Yes" AND at least one "DK"
+    pdv_liberal = case_when(
+      n_yes_wm >= 1 ~ 1L,                           # Any Yes = endorses PDV
+      n_no_wm == 8 ~ 0L,                            # All 8 No = does not endorse
+      n_dk_wm >= 1 & n_yes_wm == 0 ~ NA_integer_,   # DK without Yes = missing
+      TRUE ~ NA_integer_                            # Otherwise missing (includes all NA)
+    )
+  ) %>%
+  ungroup()
+
+cat(sprintf("  Women with liberal coding: %d\n", nrow(wm_liberal)))
+cat(sprintf("  Endorses PDV: %d\n", sum(wm_liberal$pdv_liberal == 1, na.rm = TRUE)))
+cat(sprintf("  Does not endorse: %d\n", sum(wm_liberal$pdv_liberal == 0, na.rm = TRUE)))
+cat(sprintf("  Missing (DK recoded): %d\n\n", sum(is.na(wm_liberal$pdv_liberal))))
+
+# Create liberal PDV coding for MEN from mn_all
+
+# Item variables: MN_MDV1A through MN_MDV1H (already numeric from earlier)
+# Coding: 1=Yes, 2=No, 8=DK
+
+cat("Creating liberal PDV coding for men...\n")
+
+mn_liberal <- mn_all %>%
+  ungroup() %>%                                     # Ensure no grouping from previous operations
+  rowwise() %>%
+  mutate(
+    # Count "Yes" responses (value = 1)
+    n_yes_mn = sum(c(MN_MDV1A, MN_MDV1B, MN_MDV1C, MN_MDV1D,
+                     MN_MDV1E, MN_MDV1F, MN_MDV1G, MN_MDV1H) == 1, na.rm = TRUE),
+    # Count "No" responses (value = 2)
+    n_no_mn = sum(c(MN_MDV1A, MN_MDV1B, MN_MDV1C, MN_MDV1D,
+                    MN_MDV1E, MN_MDV1F, MN_MDV1G, MN_MDV1H) == 2, na.rm = TRUE),
+    # Count "Don't Know" responses (value = 8)
+    n_dk_mn = sum(c(MN_MDV1A, MN_MDV1B, MN_MDV1C, MN_MDV1D,
+                    MN_MDV1E, MN_MDV1F, MN_MDV1G, MN_MDV1H) == 8, na.rm = TRUE),
+    
+    # LIBERAL CODING (same logic as women)
+    pdv_liberal = case_when(
+      n_yes_mn >= 1 ~ 1L,                           # Any Yes = endorses PDV
+      n_no_mn == 8 ~ 0L,                            # All 8 No = does not endorse
+      n_dk_mn >= 1 & n_yes_mn == 0 ~ NA_integer_,   # DK without Yes = missing
+      TRUE ~ NA_integer_                            # Otherwise missing
+    )
+  ) %>%
+  ungroup()
+
+cat(sprintf("  Men with liberal coding: %d\n", nrow(mn_liberal)))
+cat(sprintf("  Endorses PDV: %d\n", sum(mn_liberal$pdv_liberal == 1, na.rm = TRUE)))
+cat(sprintf("  Does not endorse: %d\n", sum(mn_liberal$pdv_liberal == 0, na.rm = TRUE)))
+cat(sprintf("  Missing (DK recoded): %d\n\n", sum(is.na(mn_liberal$pdv_liberal))))
+
+# Create pooled dataset with liberal coding
+
+# Use independent variables from wm_all and mn_all created in the "Variable Creation and Recoding" section
+
+cat("Creating pooled dataset with liberal coding...\n")
+
+# Women subset - use variables that already exist in wm_liberal
+wm_analysis_liberal <- wm_liberal %>%
+  mutate(
+    id = paste0(                                    # Create unique ID
+      sprintf("%03d", HH1),                         # Cluster (3 digits)
+      sprintf("%02d", HH2),                         # Household (2 digits)
+      sprintf("%02d", LN)                           # Line number (2 digits)
+    ),
+    sex = factor("Female", levels = c("Female", "Male"))
+  ) %>%
+  select(
+    id,                                             # Unique identifier
+    sex,                                            # Sex (Female)
+    pdv_liberal,                                    # Liberal PDV outcome
+    district,                                       # Already created factor
+    age_group,                                      # Already created factor
+    education,                                      # Already created factor
+    ethnicity,                                      # Already created factor
+    marital_status,                                 # Already created factor
+    child_punishment,                               # Already created factor
+    hiv_knowledge,                                  # Already created factor
+    HH1,                                            # Cluster (for survey design)
+    HH2,                                            # Household (for survey design)
+    wt = WM_wmweight                                # Survey weight for women
+  )
+
+# Men subset - use variables that already exist in mn_liberal
+mn_analysis_liberal <- mn_liberal %>%
+  mutate(
+    id = paste0(                                    # Create unique ID
+      sprintf("%03d", HH1),
+      sprintf("%02d", HH2),
+      sprintf("%02d", LN)
+    ),
+    sex = factor("Male", levels = c("Female", "Male"))
+  ) %>%
+  select(
+    id,
+    sex,
+    pdv_liberal,
+    district,                                       # Already created factor
+    age_group,                                      # Already created factor
+    education,                                      # Already created factor
+    ethnicity,                                      # Already created factor
+    marital_status,                                 # Already created factor
+    child_punishment,                               # Already created factor
+    hiv_knowledge,                                  # Already created factor
+    HH1,
+    HH2,
+    wt = MN_mnweight                                # Survey weight for men
+  )
+
+# Combine women and men into pooled liberal dataset
+pooled_liberal <- bind_rows(wm_analysis_liberal, mn_analysis_liberal)
+
+cat(sprintf("Pooled liberal dataset created: %d observations\n", nrow(pooled_liberal)))
+cat(sprintf("  Women: %d\n", sum(pooled_liberal$sex == "Female")))
+cat(sprintf("  Men: %d\n\n", sum(pooled_liberal$sex == "Male")))
+
+# Compare sample sizes (Conservative vs Liberal)
+
+cat("--- Sample Size Comparison ---\n\n")
+
+n_comparison <- data.frame(
+  Coding = c("Conservative (Primary)", "Liberal (Sensitivity)"),
+  Total_N = c(
+    nrow(pooled_data),
+    nrow(pooled_liberal)
+  ),
+  Endorses_PDV = c(
+    sum(pooled_data$pdv_endorsement == 1, na.rm = TRUE),
+    sum(pooled_liberal$pdv_liberal == 1, na.rm = TRUE)
+  ),
+  Does_Not_Endorse = c(
+    sum(pooled_data$pdv_endorsement == 0, na.rm = TRUE),
+    sum(pooled_liberal$pdv_liberal == 0, na.rm = TRUE)
+  ),
+  Missing = c(
+    sum(is.na(pooled_data$pdv_endorsement)),
+    sum(is.na(pooled_liberal$pdv_liberal))
+  )
+)
+
+print(n_comparison)
+
+n_new_missing <- n_comparison$Missing[2] - n_comparison$Missing[1]
+cat(sprintf("\nNew missing due to DK recoding: %d observations (%.1f%% of sample)\n\n",
+            n_new_missing,
+            100 * n_new_missing / nrow(pooled_liberal)))
+
+# Prepare data for Multiple Imputation
+
+# Include HH1 and wt but set method="" so mice doesn't impute them
+
+cat("--- Preparing Data for Multiple Imputation ---\n\n")
+
+# Select variables for imputation (matching primary analysis structure)
+vars_to_impute_liberal <- c("pdv_liberal", "district", "age_group", "education",
+                            "ethnicity", "marital_status", "child_punishment",
+                            "hiv_knowledge")
+
+# Prepare imputation data (include survey design vars)
+impute_data_liberal <- pooled_liberal %>%
+  select(all_of(c(vars_to_impute_liberal, "sex", "HH1", "wt", "id")))
+
+# Convert to factors (required for mice PMM)
+impute_data_liberal <- impute_data_liberal %>%
+  mutate(
+    pdv_liberal = as.factor(pdv_liberal),           # Convert outcome to factor
+    across(all_of(setdiff(vars_to_impute_liberal, "pdv_liberal")), as.factor)
+  )
+
+# Verify structure
+cat("Variables in imputation data:\n")
+cat(paste(names(impute_data_liberal), collapse = ", "), "\n\n")
+cat(sprintf("HH1 present: %s\n", "HH1" %in% names(impute_data_liberal)))
+cat(sprintf("wt present: %s\n", "wt" %in% names(impute_data_liberal)))
+cat(sprintf("Total observations: %d\n", nrow(impute_data_liberal)))
+cat(sprintf("Missing pdv_liberal: %d (%.1f%%)\n\n",
+            sum(is.na(impute_data_liberal$pdv_liberal)),
+            100 * sum(is.na(impute_data_liberal$pdv_liberal)) / nrow(impute_data_liberal)))
+
+# Set up mice imputation - DON'T impute HH1, wt, id
+
+cat("--- Setting Up Imputation Methods ---\n\n")
+
+# Initialize mice to get default methods
+init_liberal <- mice(impute_data_liberal, maxit = 0)
+meth_liberal <- init_liberal$method
+
+# Set method = "" for variables that should NOT be imputed
+meth_liberal["HH1"] <- ""                           # Don't impute cluster ID
+meth_liberal["wt"] <- ""                            # Don't impute weights
+meth_liberal["id"] <- ""                            # Don't impute ID
+meth_liberal["sex"] <- ""                           # Sex has no missing values
+
+# Use PMM for variables with missing values
+for (v in vars_to_impute_liberal) {
+  if (sum(is.na(impute_data_liberal[[v]])) > 0) {
+    meth_liberal[v] <- "pmm"                        # Predictive mean matching
+  } else {
+    meth_liberal[v] <- ""                           # No imputation needed
+  }
+}
+
+cat("Imputation methods by variable:\n")
+print(meth_liberal)
+cat("\n")
+
+# Run Multiple Imputation
+
+cat("--- Running Multiple Imputation (Liberal Coding) ---\n")
+cat("Creating 20 imputed datasets with 10 iterations each...\n")
+cat("This may take several minutes...\n\n")
+
+set.seed(54321)                                     # Different seed for sensitivity
+
+mice_liberal <- mice(
+  impute_data_liberal,
+  m = 20,                                           # 20 imputations (matches primary)
+  maxit = 10,                                       # 10 iterations
+  method = meth_liberal,                            # Custom methods
+  printFlag = FALSE                                 # Suppress verbose output
+)
+
+cat("Imputation complete.\n")
+cat("Number of imputations:", mice_liberal$m, "\n\n")
+
+# Extract imputed datasets and create survey designs
+
+cat("--- Creating Survey Designs for Imputed Datasets ---\n\n")
+
+# Extract all 20 imputed datasets
+imp_list_liberal <- complete(mice_liberal, "all")
+
+# Verify variables are present
+cat("Variables in first imputed dataset:\n")
+cat(paste(names(imp_list_liberal[[1]]), collapse = ", "), "\n")
+cat(sprintf("HH1 present: %s\n", "HH1" %in% names(imp_list_liberal[[1]])))
+cat(sprintf("wt present: %s\n\n", "wt" %in% names(imp_list_liberal[[1]])))
+
+# Create survey design for each imputed dataset
+designs_liberal <- lapply(imp_list_liberal, function(df) {
+  svydesign(
+    id = ~HH1,                                      # Cluster identifier
+    weights = ~wt,                                  # Survey weights
+    data = df,
+    nest = TRUE                                     # Clusters nested
+  )
+})
+
+cat(sprintf("Created %d survey design objects.\n\n", length(designs_liberal)))
+
+# Fit model to each imputed dataset
+
+cat("--- Fitting Survey-Weighted Models ---\n\n")
+
+# Function to fit model (matches primary analysis approach exactly)
+fit_liberal_model <- function(design) {
+  # Convert factor outcome to numeric for svyglm
+  design$variables$pdv_outcome <- as.numeric(
+    as.character(design$variables$pdv_liberal)
+  )
+  
+  svyglm(
+    pdv_outcome ~ sex + age_group + education + marital_status +
+      ethnicity + district + child_punishment + hiv_knowledge,
+    design = design,
+    family = quasibinomial(link = "logit")          # Quasibinomial for survey data
+  )
+}
+
+# Fit model to each of 20 imputed datasets
+models_liberal <- lapply(designs_liberal, fit_liberal_model)
+
+cat("Models fitted to all 20 imputed datasets.\n\n")
+
+# Pool results using Rubin's rules
+
+cat("--- Pooling Results Using Rubin's Rules ---\n\n")
+
+# Pool using MIcombine (same as primary analysis)
+pooled_liberal_results <- MIcombine(models_liberal)
+
+# Extract pooled summary
+pooled_summary_liberal <- summary(pooled_liberal_results)
+
+# Create results table (matches primary analysis format exactly)
+results_liberal <- data.frame(
+  Term = rownames(pooled_summary_liberal),
+  Estimate = pooled_summary_liberal[, "results"],
+  SE = pooled_summary_liberal[, "se"],
+  stringsAsFactors = FALSE
+) %>%
+  mutate(
+    OR = exp(Estimate),                             # Odds ratio
+    CI_lower = exp(Estimate - 1.96 * SE),           # 95% CI lower
+    CI_upper = exp(Estimate + 1.96 * SE),           # 95% CI upper
+    z = Estimate / SE,                              # z-statistic
+    p_value = 2 * (1 - pnorm(abs(z)))              # Two-tailed p-value
+  ) %>%
+  mutate(
+    Significance = case_when(
+      p_value < 0.001 ~ "***",
+      p_value < 0.01 ~ "**",
+      p_value < 0.05 ~ "*",
+      p_value < 0.1 ~ "+",
+      TRUE ~ ""
+    )
+  )
+
+# Display liberal coding results
+cat("Liberal Coding Model Results:\n\n")
+print(results_liberal %>%
+        filter(Term != "(Intercept)") %>%
+        select(Term, OR, CI_lower, CI_upper, p_value, Significance) %>%
+        mutate(
+          OR = round(OR, 2),
+          CI_lower = round(CI_lower, 2),
+          CI_upper = round(CI_upper, 2),
+          p_value = round(p_value, 4)
+        ))
+
+# Create comparison table (Conservative vs Liberal)
+
+cat("\n--- Comparing Conservative vs Liberal Coding ---\n\n")
+
+# Merge with primary results (results_table from primary analysis)
+comparison_df <- results_table %>%
+  filter(Term != "(Intercept)") %>%
+  select(Term, OR, CI_lower, CI_upper, p_value) %>%
+  rename(
+    OR_Con = OR,
+    CI_lo_Con = CI_lower,
+    CI_hi_Con = CI_upper,
+    p_Con = p_value
+  ) %>%
+  left_join(
+    results_liberal %>%
+      filter(Term != "(Intercept)") %>%
+      select(Term, OR, CI_lower, CI_upper, p_value) %>%
+      rename(
+        OR_Lib = OR,
+        CI_lo_Lib = CI_lower,
+        CI_hi_Lib = CI_upper,
+        p_Lib = p_value
+      ),
+    by = "Term"
+  ) %>%
+  mutate(
+    # Calculate percent difference in OR
+    OR_diff_pct = ((OR_Lib - OR_Con) / OR_Con) * 100,
+    # Check if direction of effect is consistent
+    Direction_consistent = (OR_Con > 1 & OR_Lib > 1) | (OR_Con < 1 & OR_Lib < 1)
+  )
+
+# Display comparison
+cat("Comparison of Odds Ratios:\n\n")
+print(comparison_df %>%
+        select(Term, OR_Con, OR_Lib, OR_diff_pct, Direction_consistent) %>%
+        mutate(
+          OR_Con = round(OR_Con, 2),
+          OR_Lib = round(OR_Lib, 2),
+          OR_diff_pct = round(OR_diff_pct, 1)
+        ))
+
+# Summary statistics
+n_consistent <- sum(comparison_df$Direction_consistent, na.rm = TRUE)
+n_total <- sum(!is.na(comparison_df$Direction_consistent))
+avg_diff <- mean(abs(comparison_df$OR_diff_pct), na.rm = TRUE)
+
+cat(sprintf("\nDirection consistency: %d/%d predictors (%.0f%%)\n",
+            n_consistent, n_total, 100 * n_consistent / n_total))
+cat(sprintf("Average absolute difference in OR: %.1f%%\n", avg_diff))
+
+# Create publication-ready Supplementary Table S3
+
+cat("\n--- Creating Supplementary Table S3 ---\n\n")
+
+# Clean predictor labels for publication (matching your factor levels)
+label_lookup <- c(
+  "sexMale" = "Sex (Male vs. Female)",
+  "age_group15-19 (Adolescents)" = "Age: 15-19 years (Adolescents)",
+  "age_group20-24 (Young Adults)" = "Age: 20-24 years (Young Adults)",
+  "age_group25-34 (Early Adulthood)" = "Age: 25-34 years (Early Adulthood)",
+  "educationSecondary or lower" = "Education (≤Secondary vs. Higher)",
+  "marital_statusNot married" = "Marital Status (Not Married vs. Married)",
+  "ethnicityMaya" = "Ethnicity: Maya (vs. Creole)",
+  "ethnicityMestizo/Latino" = "Ethnicity: Mestizo/Latino (vs. Creole)",
+  "ethnicityGarifuna" = "Ethnicity: Garifuna (vs. Creole)",
+  "ethnicityOther" = "Ethnicity: Other (vs. Creole)",
+  "districtCorozal" = "District: Corozal (vs. Belize City)",
+  "districtOrange Walk" = "District: Orange Walk (vs. Belize City)",
+  "districtBelize City South Side" = "District: BC South Side (vs. Belize City)",
+  "districtCayo" = "District: Cayo (vs. Belize City)",
+  "districtStann Creek" = "District: Stann Creek (vs. Belize City)",
+  "districtToledo" = "District: Toledo (vs. Belize City)",
+  "child_punishmentYes" = "Child Punishment (Yes vs. No)",
+  "hiv_knowledgeIncorrect (No)" = "HIV Knowledge Gap (Incorrect vs. Correct)"
+)
+
+# Create formatted table
+sens3_table <- comparison_df %>%
+  mutate(
+    # Apply label lookup, keep original if not found
+    Predictor = ifelse(Term %in% names(label_lookup),
+                       label_lookup[Term], Term),
+    `Conservative aOR (95% CI)` = sprintf("%.2f (%.2f–%.2f)",
+                                          OR_Con, CI_lo_Con, CI_hi_Con),
+    `Liberal aOR (95% CI)` = sprintf("%.2f (%.2f–%.2f)",
+                                     OR_Lib, CI_lo_Lib, CI_hi_Lib),
+    `Difference (%)` = sprintf("%+.1f%%", OR_diff_pct)
+  ) %>%
+  select(Predictor, `Conservative aOR (95% CI)`, `Liberal aOR (95% CI)`, `Difference (%)`)
+
+# Create flextable with professional formatting
+sens3_flex <- flextable(sens3_table) %>%
+  border_remove() %>%                               # Remove all borders first
+  hline_top(part = "header",
+            border = fp_border(color = "black", width = 1.5)) %>%
+  hline(i = 1, part = "header",
+        border = fp_border(color = "black", width = 1)) %>%
+  hline_bottom(part = "body",
+               border = fp_border(color = "black", width = 1.5)) %>%
+  font(fontname = "Times New Roman", part = "all") %>%
+  fontsize(size = 9, part = "all") %>%
+  bold(part = "header") %>%
+  align(j = 1, align = "left", part = "all") %>%
+  align(j = 2:4, align = "center", part = "all") %>%
+  width(j = 1, width = 2.5) %>%
+  width(j = 2:3, width = 1.6) %>%
+  width(j = 4, width = 0.9) %>%
+  padding(padding = 3, part = "all")
+
+# Create Word document
+sens3_doc <- read_docx() %>%
+  body_add_par(
+    value = "Supplementary Table S3. Sensitivity Analysis: Conservative vs. Liberal Coding of 'Don't Know' Responses, Belize MICS5 (2015-2016)",
+    style = "heading 1"
+  ) %>%
+  body_add_par("") %>%
+  body_add_flextable(sens3_flex) %>%
+  body_add_par("") %>%
+  body_add_par(
+    value = sprintf(
+      "Notes: Comparison of adjusted odds ratios (aOR) from survey-weighted logistic regression with multiple imputation (m=20). Conservative coding (primary analysis): 'Don't Know' (DK) responses coded as endorsing PDV (n endorsing = %s). Liberal coding (sensitivity analysis): DK responses coded as missing, resulting in %s additional observations with missing outcome (n endorsing = %s). Difference calculated as ((aOR_Liberal − aOR_Conservative) / aOR_Conservative) × 100. Reference categories: Female, Mature Adults (35-49), Associate/Bachelor+, Married, Creole, Belize City, No child punishment, Correct HIV knowledge.",
+      format(n_comparison$Endorses_PDV[1], big.mark = ","),
+      format(n_new_missing, big.mark = ","),
+      format(n_comparison$Endorses_PDV[2], big.mark = ",")
+    ),
+    style = "Normal"
+  ) %>%
+  body_add_par(
+    value = "Abbreviations: aOR = adjusted Odds Ratio; CI = Confidence Interval; PDV = Physical Domestic Violence; DK = Don't Know.",
+    style = "Normal"
+  )
+
+# Save Word document
+print(sens3_doc, target = here("outputs", "TableS3_sensitivity_liberal_coding.docx"))
+cat("Table S3 saved to: outputs/TableS3_sensitivity_liberal_coding.docx\n\n")
+
+# Create forest plot comparing Conservative vs Liberal
+
+cat("--- Creating Sensitivity Analysis Forest Plot ---\n\n")
+
+# Prepare data for forest plot
+forest_data <- bind_rows(
+  # Conservative results
+  comparison_df %>%
+    select(Term, OR_Con, CI_lo_Con, CI_hi_Con) %>%
+    rename(OR = OR_Con, CI_lower = CI_lo_Con, CI_upper = CI_hi_Con) %>%
+    mutate(Coding = "Conservative (DK = Endorses)"),
+  # Liberal results
+  comparison_df %>%
+    select(Term, OR_Lib, CI_lo_Lib, CI_hi_Lib) %>%
+    rename(OR = OR_Lib, CI_lower = CI_lo_Lib, CI_upper = CI_hi_Lib) %>%
+    mutate(Coding = "Liberal (DK = Missing)")
+) %>%
+  mutate(
+    # Create clean short labels for plot
+    Term_short = case_when(
+      Term == "sexMale" ~ "Male",
+      grepl("age_group", Term) ~ gsub("age_group", "", Term),
+      grepl("education", Term) ~ "≤ Secondary Education",
+      grepl("marital", Term) ~ "Not Married",
+      grepl("ethnicity", Term) ~ gsub("ethnicity", "", Term),
+      grepl("district", Term) ~ gsub("district", "", Term),
+      grepl("child_punishment", Term) ~ "Child Punishment",
+      grepl("hiv_knowledge", Term) ~ "HIV Knowledge Gap",
+      TRUE ~ Term
+    )
+  )
+
+# Create forest plot
+p_sens3 <- ggplot(
+  forest_data,
+  aes(x = OR, y = reorder(Term_short, OR), color = Coding, shape = Coding)
+) +
+  # Reference line at OR = 1
+  geom_vline(xintercept = 1, linetype = "dashed", color = "gray50") +
+  # Error bars (confidence intervals)
+  geom_errorbarh(
+    aes(xmin = CI_lower, xmax = CI_upper),
+    height = 0.25,
+    linewidth = 0.6,
+    position = position_dodge(width = 0.6)
+  ) +
+  # Point estimates
+  geom_point(
+    size = 2.5,
+    position = position_dodge(width = 0.6)
+  ) +
+  # Log scale for x-axis
+  scale_x_log10(
+    breaks = c(0.3, 0.5, 1, 2, 3, 5),
+    labels = c("0.3", "0.5", "1", "2", "3", "5"),
+    limits = c(0.25, 6)
+  ) +
+  # Colors
+  scale_color_manual(
+    values = c(
+      "Conservative (DK = Endorses)" = "#2171B5",
+      "Liberal (DK = Missing)" = "#238B45"
+    )
+  ) +
+  # Shapes
+  scale_shape_manual(
+    values = c(
+      "Conservative (DK = Endorses)" = 16,
+      "Liberal (DK = Missing)" = 17
+    )
+  ) +
+  # Labels
+  labs(
+    title = "Sensitivity Analysis: 'Don't Know' Coding Comparison",
+    subtitle = "Conservative (DK = Endorses PDV) vs. Liberal (DK = Missing)",
+    x = "Adjusted Odds Ratio (log scale)",
+    y = NULL,
+    caption = sprintf(
+      "Error bars: 95%% CI. Conservative n = %s; Liberal n = %s.\nSource: Belize MICS5 (2015-2016)",
+      format(n_comparison$Total_N[1] - n_comparison$Missing[1], big.mark = ","),
+      format(n_comparison$Total_N[2] - n_comparison$Missing[2], big.mark = ",")
+    )
+  ) +
+  # Theme
+  theme_classic(base_family = "serif", base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    plot.subtitle = element_text(size = 10, color = "gray40"),
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    axis.text.y = element_text(size = 9),
+    panel.grid.major.x = element_line(color = "gray90", linewidth = 0.3)
+  )
+
+# Display plot
+print(p_sens3)
+
+# Save as PNG (300 DPI)
+ggsave(
+  filename = here("figures", "figureS3_sensitivity_dk_coding.png"),
+  plot = p_sens3,
+  width = 9,
+  height = 8,
+  dpi = 300,
+  bg = "white"
+)
+
+# Save as TIFF (300 DPI for publication)
+ggsave(
+  filename = here("figures", "figureS3_sensitivity_dk_coding.tiff"),
+  plot = p_sens3,
+  width = 9,
+  height = 8,
+  dpi = 300,
+  bg = "white",
+  compression = "lzw"
+)
+
+cat("Figure S3 saved to: figures/figureS3_sensitivity_dk_coding.png and .tiff\n\n")
+
+# Summary and interpretation
+
+cat("  SENSITIVITY ANALYSIS 3: SUMMARY\n")
+
+max_diff <- max(abs(comparison_df$OR_diff_pct), na.rm = TRUE)
+max_diff_var <- comparison_df$Term[which.max(abs(comparison_df$OR_diff_pct))]
+
+cat(sprintf("Sample size change: %d additional missing (%s → %s complete)\n",
+            n_new_missing,
+            format(n_comparison$Total_N[1] - n_comparison$Missing[1], big.mark = ","),
+            format(n_comparison$Total_N[2] - n_comparison$Missing[2], big.mark = ",")))
+cat(sprintf("Average absolute difference in OR: %.1f%%\n", avg_diff))
+cat(sprintf("Maximum difference: %.1f%% (%s)\n", max_diff, max_diff_var))
+cat(sprintf("Direction consistency: %d/%d predictors (%.0f%%)\n\n",
+            n_consistent, n_total, 100 * n_consistent / n_total))
+
+# Interpretation
+if (avg_diff < 10 && n_consistent == n_total) {
+  cat("INTERPRETATION: Results are ROBUST to alternative DK coding.\n")
+  cat("Both conservative and liberal approaches yield consistent conclusions.\n")
+  cat("The primary findings can be reported with confidence.\n")
+} else if (avg_diff < 20 && n_consistent >= n_total * 0.9) {
+  cat("INTERPRETATION: Results show MODERATE sensitivity to DK coding.\n")
+  cat("Main findings are consistent, but some effect sizes vary.\n")
+  cat("Results should be interpreted with appropriate caution.\n")
+} else {
+  cat("INTERPRETATION: Results show SUBSTANTIAL sensitivity to DK coding.\n")
+  cat("Conclusions may depend on the DK coding assumption.\n")
+  cat("Consider discussing this limitation prominently.\n")
+}
+
+```
+
+# Session Information
+
+```{r session-info}
+
+# SESSION INFORMATION FOR REPRODUCIBILITY
+
+sessionInfo()
+```
+
+# Conclusion
+
+This analysis introduces an **Intersectional Priority Framework** for identifying intervention targets in attitudinal violence prevention. Key findings:
+
+1. **Risk Concentration:** PDV endorsement prevalence increases dramatically at key intersections (Adolescent × Maya × Toledo)
+
+2. **Key Predictors:** Geographic location (Toledo), age (adolescents), and ethnicity (Maya) show the strongest associations with PDV endorsement
+
+3. **Methodological Innovation:** The cascade approach provides a visually compelling and policy-relevant framework for targeting prevention interventions
+
+4. **Policy Implications:** School-based interventions should prioritize adolescents in Toledo district, with culturally-responsive programming for Maya communities

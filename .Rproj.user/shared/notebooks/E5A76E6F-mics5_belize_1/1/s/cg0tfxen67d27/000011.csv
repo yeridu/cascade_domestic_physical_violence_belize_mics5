@@ -1,0 +1,12 @@
+"0",""
+"0","# Little's MCAR test (on complete variables)"
+"0","vars_with_missing <- names(pooled_data)[colSums(is.na(pooled_data)) > 0]"
+"0","if (length(vars_with_missing) > 0) {"
+"0","  cat(""\n\nPerforming Little's MCAR test...\n"")"
+"0","  mcar_result <- mcar_test(pooled_data[, vars_with_missing])"
+"0","  print(mcar_result)"
+"0","}"
+"1","
+
+Performing Little's MCAR test...
+"

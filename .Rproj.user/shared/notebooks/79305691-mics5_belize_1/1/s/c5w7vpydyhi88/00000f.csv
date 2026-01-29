@@ -1,0 +1,10 @@
+"0",""
+"0","# DISPLAY POOLED RESULTS WITH ODDS RATIOS AND CONFIDENCE INTERVALS"
+"0",""
+"0","# Extract pooled coefficients and standard errors"
+"0","pooled_summary <- summary(pooled_results)"
+"1","Multiple imputation results:
+"
+"1","      "
+"1","MIcombine.default(model_list)
+"
